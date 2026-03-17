@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:linguaflow/providers/user_provider.dart';
+import 'package:linguaflow/providers/lessons_provider.dart';
+
 import 'package:linguaflow/pages/login_page.dart';
 
 void main() {
@@ -18,6 +20,9 @@ class MyApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(
           create: (context) => UserProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (context) => LessonsProvider(),
         ),
       ],
       child: MaterialApp(
