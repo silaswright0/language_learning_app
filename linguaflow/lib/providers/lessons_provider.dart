@@ -20,4 +20,9 @@ class LessonsProvider extends ChangeNotifier {
     _lessons.remove(lesson);
     notifyListeners();
   }
+
+  void renameLesson(Lesson lesson, String newName) {
+    lesson.lessonName = newName;
+    notifyListeners();
+  }
 }
