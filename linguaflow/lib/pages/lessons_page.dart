@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:linguaflow/pages/home_page.dart';
+import 'package:linguaflow/pages/upload_page.dart';
+
 import 'package:linguaflow/providers/lessons_provider.dart';
 
 
@@ -41,6 +43,18 @@ class LessonsPage extends StatelessWidget {
                                 );
                             },
                             child: const Text('Home'),
+                        ),
+                        const SizedBox(height: 20),
+                        ElevatedButton(
+                            onPressed: () {
+                                Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                        builder: (context) => const UploadPage(),
+                                    ),
+                                );
+                            },
+                            child: const Text('Upload Media'),
                         ),
                     ],
                 ),
