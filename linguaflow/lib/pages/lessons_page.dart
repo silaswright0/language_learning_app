@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:linguaflow/pages/home_page.dart';
 import 'package:linguaflow/pages/upload_page.dart';
+import 'package:linguaflow/pages/lesson_page.dart';
+
 
 import 'package:linguaflow/providers/lessons_provider.dart';
+import 'package:linguaflow/providers/reading_provider.dart';
 
 
 class LessonsPage extends StatelessWidget { 
@@ -42,6 +45,14 @@ class LessonsPage extends StatelessWidget {
                                     return Card(
                                         child: ListTile(
                                             title: Text(lessons[index].lessonName),
+                                            onTap: () {
+                                                Navigator.push(
+                                                    context,
+                                                    MaterialPageRoute(
+                                                        builder: (context) => const LessonPage(),
+                                                    ),
+                                                );
+                                            },
                                             trailing: PopupMenuButton<String>(
                                                 // menu to show a remove and edit icon
                                                 onSelected: (value) {
