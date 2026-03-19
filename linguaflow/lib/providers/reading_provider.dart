@@ -5,7 +5,7 @@ class ReadingProvider extends ChangeNotifier {
   String? _selectedWord;
   String? _selectedSentence;
   bool _isPlaying = false;
-  double _playbackProgress = 0.3;
+  final double _playbackProgress = 0.3;
 
   int get currentSectionIndex => _currentSectionIndex;
   String? get selectedWord => _selectedWord;

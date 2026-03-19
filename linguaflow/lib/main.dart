@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:linguaflow/providers/user_provider.dart';
+import 'package:linguaflow/providers/flashdeck_provider.dart';
 import 'package:linguaflow/pages/login_page.dart';
 
 void main() {
@@ -19,11 +20,14 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(
           create: (context) => UserProvider(),
         ),
+        ChangeNotifierProvider(
+          create: (context) => FlashdeckProvider(),
+        ),
       ],
       child: MaterialApp(
-        title: 'Flutter Demo',
+        title: 'LinguaFlow',
         theme: ThemeData(
-          colorScheme: .fromSeed(seedColor: Colors.deepPurple),
+          colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
         ),
         home: const LoginPage(),
       ),
