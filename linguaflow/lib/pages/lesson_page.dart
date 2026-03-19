@@ -4,7 +4,6 @@ import 'package:linguaflow/pages/home_page.dart';
 import '../providers/reading_provider.dart';
 import '../components/translation_sheet.dart';
 
-
 class LessonPage extends StatefulWidget {
   const LessonPage({super.key});
 
@@ -21,7 +20,6 @@ class _LessonPageState extends State<LessonPage> {
     "No tengas miedo de cometer errores. Los errores son simplemente pasos hacia la fluidez total."
   ];
 
-  // Logic to sync PageView and ReadingProvider
   void _navigateToPage(int index) {
     _pageController.animateToPage(
       index,
@@ -36,11 +34,9 @@ class _LessonPageState extends State<LessonPage> {
 
     return Scaffold(
       appBar: AppBar(
-        // HOME BUTTON
         leading: IconButton(
           icon: const Icon(Icons.home),
           onPressed: () {
-            // Clears the stack and moves to HomePage
             Navigator.pushAndRemoveUntil(
               context,
               MaterialPageRoute(builder: (context) => const HomePage()),
@@ -48,8 +44,11 @@ class _LessonPageState extends State<LessonPage> {
             );
           },
         ),
-        title: const Text("Media 1"),
+        title: const Text("Media 1", style: TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
+        backgroundColor: Colors.indigo,
+        foregroundColor: Colors.white,
+        elevation: 0,
       ),
       body: Stack(
         children: [
@@ -64,7 +63,7 @@ class _LessonPageState extends State<LessonPage> {
                   itemBuilder: (context, index) => _buildTextSection(sections[index]),
                 ),
               ),
-              // Swipe handle only appears when nothing is selected
+              // Swipe handle logic
               if (readingProv.selectedWord == null && readingProv.selectedSentence == null)
                 _buildSwipeUpHandle(context),
             ],
@@ -72,7 +71,6 @@ class _LessonPageState extends State<LessonPage> {
           
           _buildSideArrows(readingProv, sections.length),
 
-          // PERSISTENT TRANSLATION SHEET
           if (readingProv.selectedWord != null || readingProv.selectedSentence != null)
             Align(
               alignment: Alignment.bottomCenter,
@@ -90,10 +88,18 @@ class _LessonPageState extends State<LessonPage> {
 
     return Container(
       padding: const EdgeInsets.all(16),
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      margin: const EdgeInsets.fromLTRB(16, 20, 16, 8),
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.grey.shade300),
-        borderRadius: BorderRadius.circular(12),
+        color: Colors.white,
+        border: Border.all(color: Colors.indigo.withOpacity(0.2)),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         children: [
@@ -101,18 +107,21 @@ class _LessonPageState extends State<LessonPage> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               IconButton(
-                icon: const Icon(Icons.skip_previous),
+                icon: const Icon(Icons.skip_previous, color: Colors.indigo),
                 onPressed: prov.currentSectionIndex > 0 
                   ? () => _navigateToPage(prov.currentSectionIndex - 1) 
                   : null,
               ),
-              IconButton(
-                icon: Icon(prov.isPlaying ? Icons.pause : Icons.play_arrow),
-                onPressed: () => prov.togglePlay(),
-                iconSize: 32,
+              CircleAvatar(
+                backgroundColor: Colors.indigo,
+                radius: 24,
+                child: IconButton(
+                  icon: Icon(prov.isPlaying ? Icons.pause : Icons.play_arrow, color: Colors.white),
+                  onPressed: () => prov.togglePlay(),
+                ),
               ),
               IconButton(
-                icon: const Icon(Icons.skip_next),
+                icon: const Icon(Icons.skip_next, color: Colors.indigo),
                 onPressed: prov.currentSectionIndex < totalSections - 1 
                   ? () => _navigateToPage(prov.currentSectionIndex + 1) 
                   : null,
@@ -126,6 +135,7 @@ class _LessonPageState extends State<LessonPage> {
               _navigateToPage(targetPage);
             },
             activeColor: Colors.indigo,
+            inactiveColor: Colors.indigo.withOpacity(0.1),
           ),
         ],
       ),
@@ -137,17 +147,21 @@ class _LessonPageState extends State<LessonPage> {
     List<String> words = text.split(" ");
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 30),
       child: Wrap(
-        spacing: 6,
-        runSpacing: 10,
+        spacing: 8,
+        runSpacing: 12,
         children: words.map((word) {
           return GestureDetector(
             onTap: () => readingProv.selectWord(word),
             onLongPress: () => readingProv.selectSentence(text),
             child: Text(
               word,
-              style: const TextStyle(fontSize: 20, height: 1.6),
+              style: const TextStyle(
+                fontSize: 22,
+                height: 1.6,
+                color: Colors.black87,
+              ),
             ),
           );
         }).toList(),
@@ -160,22 +174,29 @@ class _LessonPageState extends State<LessonPage> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          if (prov.currentSectionIndex > 0)
-            IconButton(
-              icon: const Icon(Icons.chevron_left, size: 40, color: Colors.grey),
-              onPressed: () => _navigateToPage(prov.currentSectionIndex - 1),
-            )
-          else 
-            const SizedBox(width: 48),
-            
-          if (prov.currentSectionIndex < totalSections - 1)
-            IconButton(
-              icon: const Icon(Icons.chevron_right, size: 40, color: Colors.grey),
-              onPressed: () => _navigateToPage(prov.currentSectionIndex + 1),
-            )
-          else 
-            const SizedBox(width: 48),
+          _arrowButton(
+            icon: Icons.chevron_left,
+            onPressed: prov.currentSectionIndex > 0 
+              ? () => _navigateToPage(prov.currentSectionIndex - 1) 
+              : null,
+          ),
+          _arrowButton(
+            icon: Icons.chevron_right,
+            onPressed: prov.currentSectionIndex < totalSections - 1 
+              ? () => _navigateToPage(prov.currentSectionIndex + 1) 
+              : null,
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _arrowButton({required IconData icon, VoidCallback? onPressed}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: IconButton(
+        icon: Icon(icon, size: 40, color: onPressed == null ? Colors.transparent : Colors.grey.withOpacity(0.5)),
+        onPressed: onPressed,
       ),
     );
   }
@@ -190,16 +211,20 @@ class _LessonPageState extends State<LessonPage> {
       },
       child: Container(
         width: double.infinity,
-        height: 60,
+        height: 70,
         decoration: BoxDecoration(
-          color: Colors.grey[200],
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          color: Colors.indigo.withOpacity(0.05),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border(top: BorderSide(color: Colors.indigo.withOpacity(0.1))),
         ),
-        child: const Column(
+        child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.keyboard_arrow_up),
-            Text("Swipe up to translate section", style: TextStyle(fontSize: 12)),
+            const Icon(Icons.keyboard_arrow_up, color: Colors.indigo),
+            Text(
+              "Swipe up to translate section", 
+              style: TextStyle(fontSize: 12, color: Colors.indigo.withOpacity(0.7), fontWeight: FontWeight.bold)
+            ),
           ],
         ),
       ),
