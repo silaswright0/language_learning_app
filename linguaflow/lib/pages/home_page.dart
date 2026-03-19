@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:linguaflow/providers/user_provider.dart';
+
 import 'package:linguaflow/pages/login_page.dart';
+import 'package:linguaflow/pages/lessons_page.dart';
+
 
 
 class HomePage extends StatelessWidget {
@@ -37,6 +40,18 @@ class HomePage extends StatelessWidget {
                                 );
                             },
                             child: const Text('Log out'),
+                        ),
+                        const SizedBox(height: 70),
+                        ElevatedButton(
+                            onPressed: () {
+                                Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                        builder: (context) => const LessonsPage(),
+                                    ),
+                                );
+                            },
+                            child: const Text('Lessons Library'),
                         ),
                     ],
                 ),
