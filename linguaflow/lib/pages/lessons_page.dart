@@ -15,8 +15,21 @@ class LessonsPage extends StatelessWidget {
 
         return Scaffold(
             appBar: AppBar(
-                automaticallyImplyLeading: true,
-                title: const Text('Lessons Library'),
+                leading: IconButton(
+                    icon: const Icon(Icons.home),
+                    onPressed: () {
+                        Navigator.pushAndRemoveUntil(
+                            context,
+                            MaterialPageRoute(builder: (context) => const HomePage()),
+                            (route) => false, 
+                        );
+                    },
+                ),
+                title: const Text("Lessons Library", style: TextStyle(fontWeight: FontWeight.bold)),
+                centerTitle: true,
+                backgroundColor: Colors.indigo,
+                foregroundColor: Colors.white,
+                elevation: 0,
             ),
             body: Center(
                 child: Column(
@@ -110,18 +123,7 @@ class LessonsPage extends StatelessWidget {
                                 },
                             ),
                         ),
-                        const SizedBox(height: 20),
-                        ElevatedButton(
-                            onPressed: () {
-                                Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                        builder: (context) => const HomePage(),
-                                    ),
-                                );
-                            },
-                            child: const Text('Home'),
-                        ),
+                        
                         const SizedBox(height: 20),
                         ElevatedButton(
                             onPressed: () {

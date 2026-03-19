@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 
+import 'package:linguaflow/providers/lessons_provider.dart';
+import 'package:linguaflow/providers/lesson_class.dart';
+
+
 class UploadPage extends StatelessWidget {
     const UploadPage({super.key});
 
     @override
     Widget build(BuildContext context) {
-
+        //final lessons = context.watch<LessonsProvider>().lessons;
         return Scaffold(
             appBar: AppBar(
                 automaticallyImplyLeading: true,
@@ -48,8 +52,15 @@ class UploadPage extends StatelessWidget {
                                         actions: [
                                             TextButton(
                                                 onPressed: () => Navigator.pop(context),
-                                                child: const Text("Close"),
+                                                child: const Text("cancel"),
                                             ),
+                                            //TextButton(
+                                            //    onPressed: (){
+                                                   // context.read<LessonsProvider>().addLesson(Lesson(lessonName: "New Media"),);
+                                                   // Navigator.pop(context),
+                                            //    } 
+                                            //    child: const Text("upload"),
+                                            //),
                                         ],
                                     ),
                                 );
