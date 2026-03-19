@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:linguaflow/providers/flashdeck_provider.dart';
 import 'package:linguaflow/pages/home_page.dart'; 
+import 'package:linguaflow/pages/edit_deck.dart'; 
+import 'package:linguaflow/pages/study_page.dart'; 
 
 class FlashdecksPage extends StatelessWidget {
   const FlashdecksPage({super.key});
@@ -9,13 +11,13 @@ class FlashdecksPage extends StatelessWidget {
   // Placeholder navigation for Study
   void _studyDeck(BuildContext context, int deckId) {
     print("Navigating to Study Page for Deck: $deckId");
-    // Navigator.push(context, MaterialPageRoute(builder: (context) => StudyPage(id: deckId)));
+    Navigator.push(context, MaterialPageRoute(builder: (context) => StudyPage(deckId: deckId)));
   }
 
   // Placeholder navigation for Edit
   void _editDeck(BuildContext context, int deckId) {
     print("Navigating to Edit Page for Deck: $deckId");
-    // Navigator.push(context, MaterialPageRoute(builder: (context) => EditPage(id: deckId)));
+    Navigator.push(context, MaterialPageRoute(builder: (context) => EditDeckPage(deckId: deckId)));
   }
 
   @override
@@ -53,7 +55,7 @@ class FlashdecksPage extends StatelessWidget {
                   child: ListTile(
                     leading: const Icon(Icons.style, color: Colors.indigo),
                     title: Text(deck.title, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Text(deck.cardCount),
+                    subtitle: Text('${deck.cardCount} Cards'),
                     // Tapping the card triggers Study logic
                     onTap: () => _studyDeck(context, deck.id),
                     // Three dots menu
