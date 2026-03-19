@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:linguaflow/pages/home_page.dart';
-import '../providers/reading_provider.dart';
-import '../components/translation_sheet.dart';
+import 'package:linguaflow/providers/reading_provider.dart';
+import 'package:linguaflow/providers/lessons_provider.dart';
+import 'package:linguaflow/components/translation_sheet.dart';
 
 class LessonPage extends StatefulWidget {
   const LessonPage({super.key});
@@ -34,16 +35,7 @@ class _LessonPageState extends State<LessonPage> {
 
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.home),
-          onPressed: () {
-            Navigator.pushAndRemoveUntil(
-              context,
-              MaterialPageRoute(builder: (context) => const HomePage()),
-              (route) => false, 
-            );
-          },
-        ),
+        automaticallyImplyLeading: true,
         title: const Text("Media 1", style: TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
         backgroundColor: Colors.indigo,
