@@ -51,6 +51,15 @@ class FlashdeckProvider extends ChangeNotifier {
   List<FlashcardDeck> get decks => _decks;
   int? get selectedDeckId => _selectedDeckId;
 
+  int get totalCards {
+    int sum = 0;
+    for (final deck in _decks) {
+      final parsed = int.tryParse(deck.cardCount.split(' ').first);
+      if (parsed != null) sum += parsed;
+    }
+    return sum;
+  }
+
   void selectDeck(int id) {
     _selectedDeckId = id;
     notifyListeners();
