@@ -54,7 +54,7 @@ class FlashdeckProvider extends ChangeNotifier {
   int get totalCards {
     int sum = 0;
     for (final deck in _decks) {
-      final parsed = int.tryParse(deck.cardCount.split(' ').first);
+      final parsed = deck.cardCount;
       if (parsed != null) sum += parsed;
     }
     return sum;

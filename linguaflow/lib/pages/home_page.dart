@@ -5,6 +5,7 @@ import 'package:linguaflow/providers/user_provider.dart';
 import 'package:linguaflow/providers/flashdeck_provider.dart';
 import 'package:linguaflow/pages/login_page.dart';
 import 'package:linguaflow/pages/my_decks.dart';
+import 'package:linguaflow/pages/lessons_page.dart';
 
 
 class HomePage extends StatefulWidget {
@@ -199,7 +200,7 @@ class _HomePageState extends State<HomePage> {
                                                         if (currentDeck != null) ...[  
                                                             const SizedBox(height: 6),
                                                             Text(
-                                                                currentDeck.cardCount,
+                                                                '${currentDeck.cardCount} cards',
                                                                 style: const TextStyle(
                                                                     color: Color(0xFF3249B4),
                                                                     fontWeight: FontWeight.w600,
@@ -236,7 +237,7 @@ class _HomePageState extends State<HomePage> {
                                                                 : BarChart(
                                                                     BarChartData(
                                                                         barGroups: decks.asMap().entries.map((e) {
-                                                                            final count = int.tryParse(e.value.cardCount.split(' ').first) ?? 0;
+                                                                            final count = currentDeck?.cardCount ?? 0;
                                                                             return BarChartGroupData(
                                                                                 x: e.key,
                                                                                 barRods: [
@@ -344,7 +345,7 @@ class _HomePageState extends State<HomePage> {
                                                                 : BarChart(
                                                                     BarChartData(
                                                                         barGroups: decks.asMap().entries.map((e) {
-                                                                            final count = int.tryParse(e.value.cardCount.split(' ').first) ?? 0;
+                                                                            final count = e.value.cardCount;
                                                                             return BarChartGroupData(
                                                                                 x: e.key,
                                                                                 barRods: [
@@ -471,8 +472,11 @@ class _HomePageState extends State<HomePage> {
                                                 child: ElevatedButton.icon(
                                                     icon: const Icon(Icons.menu_book_outlined),
                                                     onPressed: () {
-                                                        ScaffoldMessenger.of(context).showSnackBar(
-                                                            const SnackBar(content: Text('Lesson Library coming soon!')),
+                                                        Navigator.push(
+                                                            context,
+                                                            MaterialPageRoute(
+                                                                builder: (context) => const LessonsPage(),
+                                                            ),
                                                         );
                                                     },
                                                     style: ElevatedButton.styleFrom(
@@ -514,8 +518,11 @@ class _HomePageState extends State<HomePage> {
                                                     child: ElevatedButton.icon(
                                                         icon: const Icon(Icons.menu_book_outlined),
                                                         onPressed: () {
-                                                            ScaffoldMessenger.of(context).showSnackBar(
-                                                                const SnackBar(content: Text('Lesson Library coming soon!')),
+                                                            Navigator.push(
+                                                                context,
+                                                                MaterialPageRoute(
+                                                                    builder: (context) => const LessonsPage(),
+                                                                ),
                                                             );
                                                         },
                                                         style: ElevatedButton.styleFrom(
