@@ -5,6 +5,9 @@ import 'package:linguaflow/providers/reading_provider.dart';
 import 'package:linguaflow/providers/lessons_provider.dart';
 import 'package:linguaflow/components/translation_sheet.dart';
 
+import 'package:flutter_tts/flutter_tts.dart';
+
+
 class LessonPage extends StatefulWidget {
   const LessonPage({super.key});
 
@@ -14,6 +17,9 @@ class LessonPage extends StatefulWidget {
 
 class _LessonPageState extends State<LessonPage> {
   final PageController _pageController = PageController();
+
+  // initializing flutter text to speech service
+  final FlutterTts _tts = FlutterTts();
   
   final List<String> sections = [
     "El aprendizaje de idiomas es una aventura increíble que abre nuevas puertas al mundo. Cada palabra cuenta.",
