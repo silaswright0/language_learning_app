@@ -24,6 +24,23 @@ class _LessonPageState extends State<LessonPage> {
 
   // initializing flutter text to speech service
   final FlutterTts _tts = FlutterTts();
+
+  String _mapLanguage(String lang) {
+    switch (lang) {
+      case 'es':
+        return 'es-ES';
+      case 'fr':
+        return 'fr-FR';
+      case 'de':
+        return 'de-DE';
+      case 'it':
+        return 'it-IT';
+      case 'en':
+        return 'en-US';
+      default:
+        return 'en-US';
+    }
+  }
   
   // initialize a global list to split the lessonText by sentence
   List<String> sections = [];
@@ -36,6 +53,67 @@ class _LessonPageState extends State<LessonPage> {
     );
   }
 
+  bool _ttsReady = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initTts();
+  }
+
+  // initialize the text to speech with the language that the lesson is currently in
+  Future<void> _initTts() async {
+
+    await _tts.setLanguage(_mapLanguage(widget.lesson.languageLabel));
+    await _tts.setPitch(1.0);
+    await _tts.setSpeechRate(0.45);
+    await _tts.awaitSpeakCompletion(true);
+
+    _tts.setCompletionHandler(() {
+      final readingProv = context.read<ReadingProvider>();
+
+      if (!mounted || !readingProv.isPlaying) return;
+
+      if (readingProv.currentSectionIndex < sections.length - 1) {
+        final nextIndex = readingProv.currentSectionIndex + 1;
+        readingProv.setSection(nextIndex);
+        _navigateToPage(nextIndex);
+        _speakCurrentSection();
+      } else {
+        readingProv.togglePlay(); // stops playback at the end
+      }
+    });
+
+    _tts.setErrorHandler((message) {
+      debugPrint('TTS error: $message');
+    });
+
+    _ttsReady = true;
+  }
+
+  Future<void> _speakCurrentSection() async {
+    if (!_ttsReady || sections.isEmpty) return;
+
+    final readingProv = context.read<ReadingProvider>();
+    final currentText = sections[readingProv.currentSectionIndex];
+
+    await _tts.stop();
+    await _tts.setLanguage(_mapLanguage(widget.lesson.languageLabel));
+    await _tts.speak(currentText);
+  }
+
+  Future<void> _stopTts() async {
+    await _tts.stop();
+  }
+
+  @override
+  void dispose() {
+    _tts.stop();
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  // build the lesson page
   @override
   Widget build(BuildContext context) {
     final readingProv = context.watch<ReadingProvider>();
@@ -43,14 +121,9 @@ class _LessonPageState extends State<LessonPage> {
     // get the current lesson from the widget
     final lesson = widget.lesson;
 
-    // pass the lesson to the reading provider
-
-
-    String lessonText = lesson.lessonText;
-
     // have sections split lessonText into a list of sentence strings
     sections = lesson.lessonText
-      .split(RegExp(r'[.!?]+'))
+      .split(RegExp(r'(?<=[.!?])\s+'))
       .map((s) => s.trim())
       .where((s) => s.isNotEmpty)
       .toList();
@@ -72,7 +145,14 @@ class _LessonPageState extends State<LessonPage> {
               Expanded(
                 child: PageView.builder(
                   controller: _pageController,
-                  onPageChanged: (index) => readingProv.setSection(index),
+                  onPageChanged: (index) async { // enable speech when a page is turned if isPlaying is true
+                    readingProv.setSection(index);
+
+                    if (readingProv.isPlaying) {
+                      await _speakCurrentSection();
+                    }
+                  },
+                  //onPageChanged: (index) => readingProv.setSection(index),
                   itemCount: sections.length,
                   itemBuilder: (context, index) => _buildTextSection(sections[index]),
                 ),
@@ -131,7 +211,17 @@ class _LessonPageState extends State<LessonPage> {
                 radius: 24,
                 child: IconButton(
                   icon: Icon(prov.isPlaying ? Icons.pause : Icons.play_arrow, color: Colors.white),
-                  onPressed: () => prov.togglePlay(),
+                  onPressed: () async {
+                    prov.togglePlay();
+                    // if the provider is set to playing, speak 
+                    if (prov.isPlaying) {
+                      await _speakCurrentSection();
+                    } else {
+                      await _stopTts();
+                    }
+
+                    setState(() {});
+                  },
                 ),
               ),
               IconButton(
