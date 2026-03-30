@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+
 class ReadingProvider extends ChangeNotifier {
   int _currentSectionIndex = 0;
   String? _selectedWord;

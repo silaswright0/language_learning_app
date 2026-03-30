@@ -4,12 +4,16 @@ import 'package:linguaflow/pages/home_page.dart';
 import 'package:linguaflow/providers/reading_provider.dart';
 import 'package:linguaflow/providers/lessons_provider.dart';
 import 'package:linguaflow/components/translation_sheet.dart';
+import 'package:linguaflow/providers/lesson_class.dart';
+
 
 import 'package:flutter_tts/flutter_tts.dart';
 
 
 class LessonPage extends StatefulWidget {
-  const LessonPage({super.key});
+  final Lesson lesson; 
+
+  const LessonPage({super.key, required this.lesson});
 
   @override
   State<LessonPage> createState() => _LessonPageState();
@@ -21,11 +25,8 @@ class _LessonPageState extends State<LessonPage> {
   // initializing flutter text to speech service
   final FlutterTts _tts = FlutterTts();
   
-  final List<String> sections = [
-    "El aprendizaje de idiomas es una aventura increíble que abre nuevas puertas al mundo. Cada palabra cuenta.",
-    "Cuando viajas, hablar el idioma local cambia tu perspectiva por completo. Es la llave a la cultura.",
-    "No tengas miedo de cometer errores. Los errores son simplemente pasos hacia la fluidez total."
-  ];
+  // initialize a global list to split the lessonText by sentence
+  List<String> sections = [];
 
   void _navigateToPage(int index) {
     _pageController.animateToPage(
@@ -39,10 +40,25 @@ class _LessonPageState extends State<LessonPage> {
   Widget build(BuildContext context) {
     final readingProv = context.watch<ReadingProvider>();
 
+    // get the current lesson from the widget
+    final lesson = widget.lesson;
+
+    // pass the lesson to the reading provider
+
+
+    String lessonText = lesson.lessonText;
+
+    // have sections split lessonText into a list of sentence strings
+    sections = lesson.lessonText
+      .split(RegExp(r'[.!?]+'))
+      .map((s) => s.trim())
+      .where((s) => s.isNotEmpty)
+      .toList();
+
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: true,
-        title: const Text("Media 1", style: TextStyle(fontWeight: FontWeight.bold)),
+        title: Text(lesson.lessonName, style: TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
         backgroundColor: Colors.indigo,
         foregroundColor: Colors.white,

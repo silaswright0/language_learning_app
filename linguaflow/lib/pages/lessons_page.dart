@@ -49,7 +49,7 @@ class LessonsPage extends StatelessWidget {
                                                 Navigator.push(
                                                     context,
                                                     MaterialPageRoute(
-                                                        builder: (context) => const LessonPage(),
+                                                        builder: (context) => LessonPage(lesson: lessons[index],),
                                                     ),
                                                 );
                                             },
