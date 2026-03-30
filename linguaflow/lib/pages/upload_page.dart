@@ -2,12 +2,30 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:file_picker/file_picker.dart';
+import 'dart:convert';
 
 import 'package:linguaflow/providers/lessons_provider.dart';
 import 'package:linguaflow/providers/lesson_class.dart';
 
-class UploadPage extends StatelessWidget {
-  const UploadPage({super.key});
+class UploadFilePage extends StatefulWidget {
+  @override
+  _UploadFilePageState createState() => _UploadFilePageState();
+}
+
+class _UploadFilePageState extends State<UploadFilePage> {
+  bool _isLoading = false;
+  Lesson? _processedLesson;
+
+  // Placeholder functions for now
+  Future<String> getDefinition(String word) async {
+    await Future.delayed(Duration(milliseconds: 10)); // Simulate minor delay
+    return "Definition of $word";
+  }
+
+  Future<String> getTranslation(String word) async {
+    await Future.delayed(Duration(milliseconds: 10)); // Simulate minor delay
+    return "Traducción de $word";
+  }
 
   Future<void> _pickAndUploadFile(
     BuildContext context, 
@@ -23,38 +41,65 @@ class UploadPage extends StatelessWidget {
       );
 
       if (result == null) return;
+      // Start Loading State
+      setState(() => _isLoading = true);
 
       String fileName = result.files.single.name;
       String content = '';
 
       if (result.files.single.bytes != null) {
-        content = String.fromCharCodes(result.files.single.bytes!);
+        content = utf8.decode(result.files.single.bytes!); // More robust for text
       } else if (result.files.single.path != null) {
         content = await File(result.files.single.path!).readAsString();
       }
 
+      // 1. Create the Lesson instance
       final newLesson = Lesson(lessonName: fileName);
-      newLesson.setLessonText(content);
-      
-      // Use the pre-captured provider
+
+      // 2. Parse text into the new Sentence/Token structure
+      // We do this logic here to keep the Lesson class purely as a data model
+      List<String> rawSentences = content.split(RegExp(r'(?<=[.!?])\s+'));
+      List<Sentence> processedSentences = [];
+
+      for (String s in rawSentences) {
+        List<String> rawWords = s.trim().split(RegExp(r'\s+'));
+        
+        // Parallel processing: Start all word lookups at once for this sentence
+        List<WordToken> tokens = await Future.wait(rawWords.map((word) async {
+          String cleanWord = word.replaceAll(RegExp(r'[^\w\s]'), '');
+          
+          return WordToken(
+            original: word,
+            translation: await getTranslation(cleanWord),
+            definition: await getDefinition(cleanWord),
+          );
+        }));
+
+        processedSentences.add(Sentence(tokens: tokens));
+      }
+
+      // 3. Update the lesson and provider
+      newLesson.setSentences(processedSentences);
       provider.addLesson(newLesson);
       
-      // Use the pre-captured messenger
       messenger.showSnackBar(
-        SnackBar(content: Text('Uploaded: $fileName')),
+        SnackBar(content: Text('Uploaded and processed: $fileName')),
       );
 
     } catch (e) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('Error reading file')),
+        const SnackBar(content: Text('Error processing file content')),
       );
+    } finally {
+      // End Loading State
+      setState(() => _isLoading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Upload Media')),
+      appBar: AppBar(title: Text(_isLoading ? 'Processing...' : 'Upload Media')),
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -92,7 +137,7 @@ class UploadPage extends StatelessWidget {
 
             ElevatedButton(
               onPressed: () {
-                // 2. Capture references here too for consistency
+                // 2. Capture references here too
                 final provider = context.read<LessonsProvider>();
                 final messenger = ScaffoldMessenger.of(context);
 
