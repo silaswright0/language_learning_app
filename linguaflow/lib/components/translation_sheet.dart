@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart'; // Required for HapticFeedback
+import 'package:flutter/services.dart'; 
 import 'package:provider/provider.dart';
 import '../providers/flashdeck_provider.dart';
 import '../providers/reading_provider.dart';
@@ -14,20 +14,27 @@ class TranslationSheet extends StatefulWidget {
 class _TranslationSheetState extends State<TranslationSheet> {
   int? selectedDeckId;
 
-  // Mock translation function
-  String _getTranslation(String input) => "t($input)";
-
-  // Mock definition function
-  String _getDefinition(String input) => "d($input)";
-
   @override
   Widget build(BuildContext context) {
-    // Watch providers to ensure the sheet updates instantly when a new word is tapped
     final readingProv = context.watch<ReadingProvider>();
     final deckProv = context.watch<FlashdeckProvider>();
 
-    // Determine what text to display (word takes priority, then sentence)
-    String activeText = readingProv.selectedWord ?? readingProv.selectedSentence ?? "No selection";
+    // Logic to extract data from the provider
+    String displayOriginal = "";
+    String displayTranslation = "";
+    String displayDefinition = "";
+
+    if (readingProv.selectedWordToken != null) {
+      final token = readingProv.selectedWordToken!;
+      displayOriginal = token.original;
+      displayTranslation = token.translation;
+      displayDefinition = token.definition;
+    } else if (readingProv.selectedSentenceObject != null) {
+      final sentence = readingProv.selectedSentenceObject!;
+      displayOriginal = sentence.fullText;
+      displayTranslation = "Sentence translation context..."; 
+      displayDefinition = "Tap a word for a specific definition.";
+    }
 
     return Container(
       width: double.infinity,
@@ -45,143 +52,171 @@ class _TranslationSheetState extends State<TranslationSheet> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Swipe-to-Close Handle
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onVerticalDragUpdate: (details) {
-              // Detection for downward swipe
-              if (details.primaryDelta! > 7) {
-                HapticFeedback.lightImpact(); // Subtle physical feedback
-                context.read<ReadingProvider>().clearSelection();
-              }
-            },
-            child: Padding(
-              padding: const EdgeInsets.only(top: 12, bottom: 8),
-              child: Column(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: Colors.grey[300],
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: () => context.read<ReadingProvider>().clearSelection(),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
+          // The Swipe Handle logic
+          _buildSwipeCloseHandle(context),
 
-          // --- BODY: Content & Tools ---
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Title and Audio
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        activeText,
-                        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.volume_up, color: Colors.indigo),
-                      onPressed: () {
-                        // Placeholder for TTS logic
-                      },
-                    ),
-                  ],
-                ),
+                // The Header (Title + Volume)
+                _buildHeader(displayOriginal),
+                
                 const SizedBox(height: 15),
 
-                // Translation Section
-                const Text(
-                  "Translation:",
-                  style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey),
-                ),
+                const Text("Translation:", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
                 Text(
-                  _getTranslation(activeText),
+                  displayTranslation,
                   style: const TextStyle(fontSize: 18, color: Colors.indigo, fontWeight: FontWeight.w500),
                 ),
 
                 const Divider(height: 30),
 
-                // Definition Section
-                const Text(
-                  "Definition:",
-                  style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey),
-                ),
+                const Text("Definition:", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
                 Text(
-                  _getDefinition(activeText),
+                  displayDefinition,
                   style: const TextStyle(fontSize: 16, fontStyle: FontStyle.italic),
                 ),
 
                 const SizedBox(height: 30),
 
-                // Flashcard Toolbar
-                Row(
-                  children: [
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: selectedDeckId == null
-                            ? null // Button disabled until a deck is chosen
-                            : () {
-                                // Add logic to save the flashcard here
-                                context.read<ReadingProvider>().clearSelection();
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text("Flashcard Created!")),
-                                );
-                              },
-                        icon: const Icon(Icons.add),
-                        label: const Text("Create Flashcard"),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.indigo,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    
-                    // Deck Selector Dropdown
-                    DropdownButton<int>(
-                      hint: const Text("Select Deck"),
-                      value: selectedDeckId,
-                      icon: const Icon(Icons.arrow_drop_down_circle_outlined),
-                      items: deckProv.decks.map((deck) {
-                        return DropdownMenuItem<int>(
-                          value: deck.id,
-                          child: Text(deck.title),
-                        );
-                      }).toList(),
-                      onChanged: (int? val) {
-                        setState(() {
-                          selectedDeckId = val;
-                        });
-                      },
-                    ),
-                  ],
-                ),
+                // The Flashcard logic
+                _buildFlashcardToolbar(context, deckProv),
               ],
             ),
           ),
         ],
       ),
+    );
+  }
+
+  // HELPER UI METHODS
+
+  Widget _buildSwipeCloseHandle(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onVerticalDragUpdate: (details) {
+        if (details.primaryDelta! > 7) {
+          HapticFeedback.lightImpact();
+          context.read<ReadingProvider>().clearSelection();
+        }
+      },
+      child: Padding(
+        padding: const EdgeInsets.only(top: 12, bottom: 8),
+        child: Column(
+          children: [
+            Container(
+              width: 40,
+              height: 5,
+              decoration: BoxDecoration(
+                color: Colors.grey[300],
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => context.read<ReadingProvider>().clearSelection(),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(String title) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+          ),
+        ),
+        IconButton(
+          icon: const Icon(Icons.volume_up, color: Colors.indigo),
+          onPressed: () {
+            // TTS Logic goes here
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFlashcardToolbar(BuildContext context, FlashdeckProvider deckProv) {
+    final readingProv = context.read<ReadingProvider>();
+    
+    // Check if we have a word selected (not a sentence)
+    final bool canSave = selectedDeckId != null && readingProv.selectedWordToken != null;
+
+    return Row(
+      children: [
+        Expanded(
+          child: ElevatedButton.icon(
+            onPressed: !canSave
+                ? null // Button is disabled if no deck is selected OR no word is selected
+                : () {
+                    final token = readingProv.selectedWordToken!;
+
+                    // Add the specific word token data to the deck
+                    deckProv.addCard(
+                      selectedDeckId!, 
+                      token.original, 
+                      token.translation,
+                    );
+
+                    // UI Feedback and Cleanup
+                    readingProv.clearSelection();
+                    
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text("Saved '${token.original}' to ${deckProv.decks.firstWhere((d) => d.id == selectedDeckId).title}"),
+                        backgroundColor: Colors.green[800],
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                  },
+            icon: const Icon(Icons.add),
+            // Dynamic label to guide the user
+            label: Text(readingProv.selectedWordToken != null 
+              ? "Create Flashcard" 
+              : "Select a word to save"),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.indigo,
+              foregroundColor: Colors.white,
+              disabledBackgroundColor: Colors.grey[200],
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        
+        // Deck Selector Dropdown
+        DropdownButton<int>(
+          hint: const Text("Select Deck"),
+          value: selectedDeckId,
+          icon: const Icon(Icons.arrow_drop_down_circle_outlined),
+          items: deckProv.decks.map((deck) {
+            return DropdownMenuItem<int>(
+              value: deck.id,
+              child: Text(deck.title),
+            );
+          }).toList(),
+          onChanged: (int? val) {
+            setState(() {
+              selectedDeckId = val;
+            });
+          },
+        ),
+      ],
     );
   }
 }
