@@ -91,8 +91,11 @@ class EditDeckPage extends StatelessWidget {
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text("Cancel")),
           ElevatedButton(
-            onPressed: () {
-              context.read<FlashdeckProvider>().addCard(deckId, frontController.text, backController.text);
+            onPressed: () async {
+              await context.read<FlashdeckProvider>().addCard(deckId, frontController.text, backController.text);
+              if (!context.mounted) {
+                return;
+              }
               Navigator.pop(context);
             },
             child: const Text("Add"),

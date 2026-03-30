@@ -6,8 +6,6 @@ import 'package:linguaflow/pages/lesson_page.dart';
 
 
 import 'package:linguaflow/providers/lessons_provider.dart';
-import 'package:linguaflow/providers/reading_provider.dart';
-
 
 class LessonsPage extends StatelessWidget { 
     const LessonsPage({super.key});
@@ -88,11 +86,14 @@ class LessonsPage extends StatelessWidget {
                                                                             child: const Text("Cancel"),
                                                                         ),
                                                                         TextButton(
-                                                                            onPressed: () {
-                                                                                context.read<LessonsProvider>().renameLesson(
+                                                                            onPressed: () async {
+                                                                                await context.read<LessonsProvider>().renameLesson(
                                                                                     lessons[index],
                                                                                     controller.text,
                                                                                 );
+                                                                                if (!context.mounted) {
+                                                                                    return;
+                                                                                }
                                                                                 Navigator.pop(context);
                                                                             },
                                                                             child: const Text("Save"),

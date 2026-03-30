@@ -1,0 +1,15 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "LinguaFlow (Supabase)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "toolArgs": [
+        "--dart-define=SUPABASE_URL=PASTE_YOUR_SUPABASE_URL_HERE",
+        "--dart-define=SUPABASE_ANON_KEY=PASTE_YOUR_SUPABASE_ANON_KEY_HERE"
+      ]
+    }
+  ]
+}

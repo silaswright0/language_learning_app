@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:linguaflow/pages/home_page.dart';
 import 'package:linguaflow/providers/reading_provider.dart';
-import 'package:linguaflow/providers/lessons_provider.dart';
 import 'package:linguaflow/components/translation_sheet.dart';
 
 class LessonPage extends StatefulWidget {

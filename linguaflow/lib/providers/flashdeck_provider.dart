@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:linguaflow/services/supabase_backend.dart';
 
 class Flashcard {
   final int id;
@@ -6,56 +7,98 @@ class Flashcard {
   final String back;
 
   Flashcard({required this.id, required this.front, required this.back});
+
+  factory Flashcard.fromJson(Map<String, dynamic> json) {
+    return Flashcard(
+      id: json['id'] as int,
+      front: json['front']?.toString() ?? '',
+      back: json['back']?.toString() ?? '',
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'front': front,
+      'back': back,
+    };
+  }
 }
 
 class FlashcardDeck {
   final int id;
   final String title;
-  final List<Flashcard> cards; // The actual list of cards
+  final List<Flashcard> cards;
 
   FlashcardDeck({
-    required this.id, 
-    required this.title, 
-    required this.cards, // Ensure cards are initialized
+    required this.id,
+    required this.title,
+    required this.cards,
   });
 
-  // Automatically calculates the count based on the list size
+  factory FlashcardDeck.fromJson(Map<String, dynamic> json) {
+    final cardMaps = (json['cards'] as List<dynamic>? ?? [])
+        .map((card) => Flashcard.fromJson(Map<String, dynamic>.from(card as Map)))
+        .toList();
+
+    return FlashcardDeck(
+      id: json['id'] as int,
+      title: json['title']?.toString() ?? 'Untitled Deck',
+      cards: cardMaps,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'title': title,
+      'cards': cards.map((card) => card.toJson()).toList(),
+    };
+  }
+
   int get cardCount => cards.length;
 }
 
 class FlashdeckProvider extends ChangeNotifier {
-  // Initialize mock data with empty lists (or mock cards)
-  final List<FlashcardDeck> _decks = [
-  FlashcardDeck(
-    id: -1, 
-    title: 'Spanish Basics', 
-    cards: [
-      Flashcard(id: 1, front: 'Hola', back: 'Hello'),
-      Flashcard(id: 2, front: 'Gracias', back: 'Thank you'),
-      Flashcard(id: 3, front: '¿Cómo estás?', back: 'How are you?'),
-      Flashcard(id: 4, front: 'Por favor', back: 'Please'),
-      Flashcard(id: 5, front: 'Adiós', back: 'Goodbye'),
-    ],
-  ),
-  FlashcardDeck(
-    id: -2, 
-    title: 'Travel Phrases', 
-    cards: [
-      Flashcard(id: 6, front: '¿Dónde está el baño?', back: 'Where is the bathroom?'),
-      Flashcard(id: 7, front: 'La cuenta, por favor', back: 'The check, please'),
-    ],
-  ),
-];
+  FlashdeckProvider(this._backend);
 
+  final SupabaseBackend _backend;
+  final List<FlashcardDeck> _decks = [];
+  String? _activeUserId;
   int? _selectedDeckId;
+
   List<FlashcardDeck> get decks => _decks;
   int? get selectedDeckId => _selectedDeckId;
+
+  Future<void> setActiveUser(String? userId) async {
+    if (_activeUserId == userId) {
+      return;
+    }
+
+    _activeUserId = userId;
+    _decks.clear();
+    _selectedDeckId = null;
+
+    if (userId == null) {
+      notifyListeners();
+      return;
+    }
+
+    final savedDecks = await _backend.loadFlashdecks(userId);
+    if (savedDecks.isEmpty) {
+      _decks.addAll(_defaultDecks());
+      await _persist();
+    } else {
+      _decks.addAll(savedDecks.map(FlashcardDeck.fromJson));
+    }
+
+    notifyListeners();
+  }
 
   int get totalCards {
     int sum = 0;
     for (final deck in _decks) {
-      final parsed = deck.cardCount;
-      if (parsed != null) sum += parsed;
+      sum += deck.cardCount;
     }
     return sum;
   }
@@ -65,51 +108,89 @@ class FlashdeckProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // *** Deck Methods ***
-
-  void addDeck(String title) {
+  Future<void> addDeck(String title) async {
     final int newId = DateTime.now().millisecondsSinceEpoch;
     _decks.add(FlashcardDeck(
-      id: newId, 
-      title: title, 
-      cards: [], // Start with an empty list
+      id: newId,
+      title: title,
+      cards: [],
     ));
+    await _persist();
     notifyListeners();
   }
 
-  void deleteDeck(int id) {
+  Future<void> deleteDeck(int id) async {
     _decks.removeWhere((deck) => deck.id == id);
+    if (_selectedDeckId == id) {
+      _selectedDeckId = null;
+    }
+    await _persist();
     notifyListeners();
   }
 
-  // *** Card Methods ***
+  Future<void> addCard(int deckId, String front, String back) async {
+    final deckIndex = _decks.indexWhere((deck) => deck.id == deckId);
 
-  void addCard(int deckId, String front, String back) {
-    // 1. Find the index of the deck we want to modify
-    final deckIndex = _decks.indexWhere((d) => d.id == deckId);
-
-    if (deckIndex != -1) {
-      final newCard = Flashcard(
-        id: DateTime.now().millisecondsSinceEpoch,
-        front: front,
-        back: back,
-      );
-
-      // 2. Add the card to that specific deck's list
-      _decks[deckIndex].cards.add(newCard);
-      
-      notifyListeners(); // Updates UI everywhere
+    if (deckIndex == -1) {
+      return;
     }
+
+    final newCard = Flashcard(
+      id: DateTime.now().millisecondsSinceEpoch,
+      front: front,
+      back: back,
+    );
+
+    _decks[deckIndex].cards.add(newCard);
+    await _persist();
+    notifyListeners();
   }
 
-  void removeCard(int deckId, int cardId) {
-    final deckIndex = _decks.indexWhere((d) => d.id == deckId);
+  Future<void> removeCard(int deckId, int cardId) async {
+    final deckIndex = _decks.indexWhere((deck) => deck.id == deckId);
 
-    if (deckIndex != -1) {
-      // Remove the specific card by its ID
-      _decks[deckIndex].cards.removeWhere((c) => c.id == cardId);
-      
-      notifyListeners();
+    if (deckIndex == -1) {
+      return;
     }
+
+    _decks[deckIndex].cards.removeWhere((card) => card.id == cardId);
+    await _persist();
+    notifyListeners();
+  }
+
+  List<FlashcardDeck> _defaultDecks() {
+    return [
+      FlashcardDeck(
+        id: -1,
+        title: 'Spanish Basics',
+        cards: [
+          Flashcard(id: 1, front: 'Hola', back: 'Hello'),
+          Flashcard(id: 2, front: 'Gracias', back: 'Thank you'),
+          Flashcard(id: 3, front: 'Como estas?', back: 'How are you?'),
+          Flashcard(id: 4, front: 'Por favor', back: 'Please'),
+          Flashcard(id: 5, front: 'Adios', back: 'Goodbye'),
+        ],
+      ),
+      FlashcardDeck(
+        id: -2,
+        title: 'Travel Phrases',
+        cards: [
+          Flashcard(id: 6, front: 'Donde esta el bano?', back: 'Where is the bathroom?'),
+          Flashcard(id: 7, front: 'La cuenta, por favor', back: 'The check, please'),
+        ],
+      ),
+    ];
+  }
+
+  Future<void> _persist() async {
+    final userId = _activeUserId;
+    if (userId == null) {
+      return;
+    }
+
+    await _backend.saveFlashdecks(
+      userId,
+      _decks.map((deck) => deck.toJson()).toList(),
+    );
   }
 }

@@ -118,8 +118,11 @@ class FlashdecksPage extends StatelessWidget {
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text("Cancel")),
           TextButton(
-            onPressed: () {
-              provider.deleteDeck(id);
+            onPressed: () async {
+              await provider.deleteDeck(id);
+              if (!context.mounted) {
+                return;
+              }
               Navigator.pop(context);
             }, 
             child: const Text("Delete", style: TextStyle(color: Colors.red))
@@ -142,9 +145,12 @@ class FlashdecksPage extends StatelessWidget {
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
           ElevatedButton(
-            onPressed: () {
+            onPressed: () async {
               if (controller.text.isNotEmpty) {
-                context.read<FlashdeckProvider>().addDeck(controller.text);
+                await context.read<FlashdeckProvider>().addDeck(controller.text);
+                if (!context.mounted) {
+                  return;
+                }
                 Navigator.pop(context);
               }
             },

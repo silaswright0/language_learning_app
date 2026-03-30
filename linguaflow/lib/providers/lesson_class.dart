@@ -1,18 +1,45 @@
-import 'package:flutter/material.dart';
-
 // this class represents one lesson
 // for now it has a name and text, but it may have more added later in order to store media data
 class Lesson {
-    String lessonName;
-    String lessonText = ' ';
+  Lesson({
+    required this.lessonName,
+    String? id,
+    this.lessonText = ' ',
+    this.sourceType = 'manual',
+    this.sourceValue = '',
+  }) : id = id ?? DateTime.now().millisecondsSinceEpoch.toString();
 
-    Lesson({required this.lessonName});
+  final String id;
+  String lessonName;
+  String lessonText;
+  String sourceType;
+  String sourceValue;
 
-    void setName (String name) {
-        this.lessonName = name;
-    }
+  factory Lesson.fromJson(Map<String, dynamic> json) {
+    return Lesson(
+      id: json['id']?.toString(),
+      lessonName: json['lessonName']?.toString() ?? 'Untitled Lesson',
+      lessonText: json['lessonText']?.toString() ?? ' ',
+      sourceType: json['sourceType']?.toString() ?? 'manual',
+      sourceValue: json['sourceValue']?.toString() ?? '',
+    );
+  }
 
-    void setLessonText (String text) {
-        this.lessonText = text;
-    }
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'lessonName': lessonName,
+      'lessonText': lessonText,
+      'sourceType': sourceType,
+      'sourceValue': sourceValue,
+    };
+  }
+
+  void setName(String name) {
+    lessonName = name;
+  }
+
+  void setLessonText(String text) {
+    lessonText = text;
+  }
 }

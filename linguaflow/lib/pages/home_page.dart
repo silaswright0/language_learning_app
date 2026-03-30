@@ -61,8 +61,11 @@ class _HomePageState extends State<HomePage> {
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             ),
-            onPressed: () {
-                context.read<UserProvider>().logout();
+            onPressed: () async {
+                await context.read<UserProvider>().logout();
+                if (!context.mounted) {
+                    return;
+                }
                 Navigator.pushReplacement(
                     context,
                     MaterialPageRoute(
