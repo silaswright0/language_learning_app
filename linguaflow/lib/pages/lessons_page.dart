@@ -49,7 +49,7 @@ class LessonsPage extends StatelessWidget {
                                                 Navigator.push(
                                                     context,
                                                     MaterialPageRoute(
-                                                        builder: (context) => LessonPage(lesson: lessons[index],),
+                                                        builder: (context) => LessonPage(lesson: lessons[index]),
                                                     ),
                                                 );
                                             },
@@ -135,17 +135,38 @@ class LessonsPage extends StatelessWidget {
                             ),
                         ),
                         
-                        const SizedBox(height: 20),
-                        ElevatedButton(
-                            onPressed: () {
-                                Navigator.push(
+                        Padding(
+                            padding: const EdgeInsets.only(bottom: 40.0, left: 24.0, right: 24.0), // Margins from bottom and sides
+                            child: SizedBox(
+                                width: double.infinity, // Makes the button span the width of the page
+                                height: 60,
+                                child: ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.indigo,
+                                    foregroundColor: Colors.white,
+                                    elevation: 5,
+                                    shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16), // Rounded corners
+                                    ),
+                                ),
+                                onPressed: () {
+                                    Navigator.push(
                                     context,
                                     MaterialPageRoute(
-                                        builder: (context) => const UploadPage(),
+                                        builder: (context) => UploadFilePage(),
                                     ),
-                                );
-                            },
-                            child: const Text('Upload Media'),
+                                    );
+                                },
+                                child: const Text(
+                                    'Upload Media',
+                                    style: TextStyle(
+                                    fontSize: 18, 
+                                    fontWeight: FontWeight.bold,
+                                    letterSpacing: 1.1,
+                                    ),
+                                ),
+                                ),
+                            ),
                         ),
                     ],
                 ),

@@ -1,27 +1,45 @@
 import 'package:flutter/material.dart';
 
-// this class represents one lesson
-// for now it has a name and text, but it may have more added later in order to store media data
+/// Represents a single word or phrase with its contextual meaning.
+class WordToken {
+  final String original;
+  final String translation;
+  final String definition;
+
+  WordToken({
+    required this.original,
+    required this.translation,
+    required this.definition,
+  });
+}
+
+/// Represents a sentence, composed of individual tokens.
+class Sentence {
+  final List<WordToken> tokens;
+
+  Sentence({required this.tokens});
+
+  // Helper to get the full raw text for display
+  String get fullText => tokens.map((t) => t.original).join(' ');
+}
+
 class Lesson {
     String lessonName;
-    String lessonText;
+    List<Sentence> sentences = []; // Initialize as empty list
     String languageLabel; // this tells us what language the lesson is in
 
-    Lesson({required this.lessonName, 
-            this.lessonText =
-        "El aprendizaje de idiomas es una aventura increíble que abre nuevas puertas al mundo. Cada palabra cuenta. Cuando viajas, hablar el idioma local cambia tu perspectiva por completo. Es la llave a la cultura. No tengas miedo de cometer errores. Los errores son simplemente pasos hacia la fluidez total.",
-            this.languageLabel = 'es',
-    });
+  Lesson({required this.lessonName});
 
-    void setName (String name) {
-        this.lessonName = name;
-    }
+  // Updates the name
+  void setName(String name) => this.lessonName = name;
 
-    void setLessonText (String text) {
-        this.lessonText = text;
-    }
+  // Replaces the entire lesson content
+  void setSentences(List<Sentence> data) {
+    this.sentences = data;
+  }
 
-    void setLanguageLabel (String lang) {
-        this.languageLabel = lang;
-    }
+  // Add a single sentence to the end of a lesson
+  void addSentence(Sentence sentence) {
+    this.sentences.add(sentence);
+  }
 }

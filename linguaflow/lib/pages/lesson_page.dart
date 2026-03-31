@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:linguaflow/pages/home_page.dart';
 import 'package:linguaflow/providers/reading_provider.dart';
 import 'package:linguaflow/providers/lessons_provider.dart';
+import 'package:linguaflow/providers/lesson_class.dart';
 import 'package:linguaflow/components/translation_sheet.dart';
 import 'package:linguaflow/providers/lesson_class.dart';
 
@@ -11,8 +12,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 
 
 class LessonPage extends StatefulWidget {
-  final Lesson lesson; 
-
+  final Lesson lesson;
   const LessonPage({super.key, required this.lesson});
 
   @override
@@ -139,7 +139,7 @@ class _LessonPageState extends State<LessonPage> {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: true,
-        title: Text(lesson.lessonName, style: TextStyle(fontWeight: FontWeight.bold)),
+        title: Text(widget.lesson.lessonName, style: TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
         backgroundColor: Colors.indigo,
         foregroundColor: Colors.white,
@@ -149,7 +149,7 @@ class _LessonPageState extends State<LessonPage> {
         children: [
           Column(
             children: [
-              _buildMediaPlayer(readingProv, sections.length),
+              _buildMediaPlayer(readingProv, sentences.length),
               Expanded(
                 child: PageView.builder(
                   controller: _pageController,
@@ -167,11 +167,11 @@ class _LessonPageState extends State<LessonPage> {
               ),
               // Swipe handle logic
               if (readingProv.selectedWord == null && readingProv.selectedSentence == null)
-                _buildSwipeUpHandle(context),
+                _buildSwipeUpHandle(context, sentences[readingProv.currentSectionIndex]),
             ],
           ),
           
-          _buildSideArrows(readingProv, sections.length),
+          _buildSideArrows(readingProv, sentences.length),
 
           if (readingProv.selectedWord != null || readingProv.selectedSentence != null)
             Align(
@@ -254,21 +254,20 @@ class _LessonPageState extends State<LessonPage> {
     );
   }
 
-  Widget _buildTextSection(String text) {
+  Widget _buildTextSection(Sentence sentence) {
     final readingProv = context.read<ReadingProvider>();
-    List<String> words = text.split(" ");
 
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 30),
       child: Wrap(
         spacing: 8,
         runSpacing: 12,
-        children: words.map((word) {
+        children: sentence.tokens.map((token) {
           return GestureDetector(
-            onTap: () => readingProv.selectWord(word),
-            onLongPress: () => readingProv.selectSentence(text),
+            onTap: () => readingProv.selectWordToken(token), 
+            onLongPress: () => readingProv.selectSentenceObject(sentence),
             child: Text(
-              word,
+              token.original,
               style: const TextStyle(
                 fontSize: 22,
                 height: 1.6,
@@ -313,12 +312,15 @@ class _LessonPageState extends State<LessonPage> {
     );
   }
 
-  Widget _buildSwipeUpHandle(BuildContext context) {
+  Widget _buildSwipeUpHandle(BuildContext context, Sentence currentSentence) {
     return GestureDetector(
       onVerticalDragUpdate: (details) {
+        // Detection for upward swipe
         if (details.primaryDelta! < -10) {
           final readingProv = context.read<ReadingProvider>();
-          readingProv.selectSentence(sections[readingProv.currentSectionIndex]);
+          
+          // Use the new object-based selection method
+          readingProv.selectSentenceObject(currentSentence);
         }
       },
       child: Container(
@@ -335,7 +337,11 @@ class _LessonPageState extends State<LessonPage> {
             const Icon(Icons.keyboard_arrow_up, color: Colors.indigo),
             Text(
               "Swipe up to translate section", 
-              style: TextStyle(fontSize: 12, color: Colors.indigo.withOpacity(0.7), fontWeight: FontWeight.bold)
+              style: TextStyle(
+                fontSize: 12, 
+                color: Colors.indigo.withOpacity(0.7), 
+                fontWeight: FontWeight.bold
+              )
             ),
           ],
         ),
