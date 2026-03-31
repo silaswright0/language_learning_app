@@ -42,8 +42,6 @@ class _LessonPageState extends State<LessonPage> {
     }
   }
   
-  // initialize a global list to split the lessonText by sentence
-  List<String> sections = [];
 
   void _navigateToPage(int index) {
     _pageController.animateToPage(
@@ -71,10 +69,11 @@ class _LessonPageState extends State<LessonPage> {
 
     _tts.setCompletionHandler(() {
       final readingProv = context.read<ReadingProvider>();
+      final sentences = widget.lesson.sentences;
 
       if (!mounted || !readingProv.isPlaying) return;
 
-      if (readingProv.currentSectionIndex < sections.length - 1) {
+      if (readingProv.currentSectionIndex < sentences.length - 1) {
         final nextIndex = readingProv.currentSectionIndex + 1;
         readingProv.setSection(nextIndex);
         _navigateToPage(nextIndex);
@@ -92,10 +91,12 @@ class _LessonPageState extends State<LessonPage> {
   }
 
   Future<void> _speakCurrentSection() async {
-    if (!_ttsReady || sections.isEmpty) return;
+    final sentences = widget.lesson.sentences;
+
+    if (!_ttsReady || sentences.isEmpty) return;
 
     final readingProv = context.read<ReadingProvider>();
-    final currentText = sections[readingProv.currentSectionIndex];
+    final currentText = sentences[readingProv.currentSectionIndex].fullText;
 
     await _tts.stop();
     await _tts.setLanguage(_mapLanguage(widget.lesson.languageLabel));
@@ -129,12 +130,24 @@ class _LessonPageState extends State<LessonPage> {
     // get the current lesson from the widget
     final lesson = widget.lesson;
 
-    // have sections split lessonText into a list of sentence strings
-    sections = lesson.lessonText
-      .split(RegExp(r'(?<=[.!?])\s+'))
-      .map((s) => s.trim())
-      .where((s) => s.isNotEmpty)
-      .toList();
+    final sentences = lesson.sentences;
+
+    if (sentences.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(
+          title: Text(
+            lesson.lessonName,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          centerTitle: true,
+          backgroundColor: Colors.indigo,
+          foregroundColor: Colors.white,
+        ),
+        body: const Center(
+          child: Text('This lesson has no sentences yet.'),
+        ),
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -161,8 +174,8 @@ class _LessonPageState extends State<LessonPage> {
                     }
                   },
                   //onPageChanged: (index) => readingProv.setSection(index),
-                  itemCount: sections.length,
-                  itemBuilder: (context, index) => _buildTextSection(sections[index]),
+                  itemCount: sentences.length,
+                  itemBuilder: (context, index) => _buildTextSection(sentences[index]),
                 ),
               ),
               // Swipe handle logic

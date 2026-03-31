@@ -145,8 +145,13 @@ class _TranslationSheetState extends State<TranslationSheet> {
         IconButton(
           icon: const Icon(Icons.volume_up, color: Colors.indigo),
           onPressed: () {
-            // callback to onspeak function with the active text
-            widget.onSpeak(activeText);
+            final readingProv = context.read<ReadingProvider>();
+            
+            final text = readingProv.selectedWord
+                ?? readingProv.selectedSentence
+                ?? "";
+
+            widget.onSpeak(text);
           },
         ),
       ],

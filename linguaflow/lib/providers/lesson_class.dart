@@ -26,7 +26,7 @@ class Sentence {
 class Lesson {
     String lessonName;
     List<Sentence> sentences = []; // Initialize as empty list
-    String languageLabel; // this tells us what language the lesson is in
+    String languageLabel = 'es'; // this tells us what language the lesson is in
 
   Lesson({required this.lessonName});
 
