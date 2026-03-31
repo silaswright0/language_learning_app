@@ -5,6 +5,11 @@ import 'package:linguaflow/providers/reading_provider.dart';
 import 'package:linguaflow/providers/lessons_provider.dart';
 import 'package:linguaflow/providers/lesson_class.dart';
 import 'package:linguaflow/components/translation_sheet.dart';
+import 'package:linguaflow/providers/lesson_class.dart';
+
+
+import 'package:flutter_tts/flutter_tts.dart';
+
 
 class LessonPage extends StatefulWidget {
   final Lesson lesson;
@@ -17,6 +22,27 @@ class LessonPage extends StatefulWidget {
 class _LessonPageState extends State<LessonPage> {
   final PageController _pageController = PageController();
 
+  // initializing flutter text to speech service
+  final FlutterTts _tts = FlutterTts();
+
+  String _mapLanguage(String lang) {
+    switch (lang) {
+      case 'es':
+        return 'es-ES';
+      case 'fr':
+        return 'fr-FR';
+      case 'de':
+        return 'de-DE';
+      case 'it':
+        return 'it-IT';
+      case 'en':
+        return 'en-US';
+      default:
+        return 'en-US';
+    }
+  }
+  
+
   void _navigateToPage(int index) {
     _pageController.animateToPage(
       index,
@@ -25,10 +51,103 @@ class _LessonPageState extends State<LessonPage> {
     );
   }
 
+  bool _ttsReady = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initTts();
+  }
+
+  // initialize the text to speech with the language that the lesson is currently in
+  Future<void> _initTts() async {
+
+    await _tts.setLanguage(_mapLanguage(widget.lesson.languageLabel));
+    await _tts.setPitch(1.0);
+    await _tts.setSpeechRate(0.45);
+    await _tts.awaitSpeakCompletion(true);
+
+    _tts.setCompletionHandler(() {
+      final readingProv = context.read<ReadingProvider>();
+      final sentences = widget.lesson.sentences;
+
+      if (!mounted || !readingProv.isPlaying) return;
+
+      if (readingProv.currentSectionIndex < sentences.length - 1) {
+        final nextIndex = readingProv.currentSectionIndex + 1;
+        readingProv.setSection(nextIndex);
+        _navigateToPage(nextIndex);
+        _speakCurrentSection();
+      } else {
+        readingProv.togglePlay(); // stops playback at the end
+      }
+    });
+
+    _tts.setErrorHandler((message) {
+      debugPrint('TTS error: $message');
+    });
+
+    _ttsReady = true;
+  }
+
+  Future<void> _speakCurrentSection() async {
+    final sentences = widget.lesson.sentences;
+
+    if (!_ttsReady || sentences.isEmpty) return;
+
+    final readingProv = context.read<ReadingProvider>();
+    final currentText = sentences[readingProv.currentSectionIndex].fullText;
+
+    await _tts.stop();
+    await _tts.setLanguage(_mapLanguage(widget.lesson.languageLabel));
+    await _tts.speak(currentText);
+  }
+
+  Future<void> _speakText(String text) async {
+    if (!_ttsReady || text.isEmpty) return;
+
+    await _tts.stop();
+    await _tts.setLanguage(_mapLanguage(widget.lesson.languageLabel));
+    await _tts.speak(text);
+  }
+
+  Future<void> _stopTts() async {
+    await _tts.stop();
+  }
+
+  @override
+  void dispose() {
+    _tts.stop();
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  // build the lesson page
   @override
   Widget build(BuildContext context) {
     final readingProv = context.watch<ReadingProvider>();
-    final sentences = widget.lesson.sentences;
+
+    // get the current lesson from the widget
+    final lesson = widget.lesson;
+
+    final sentences = lesson.sentences;
+
+    if (sentences.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(
+          title: Text(
+            lesson.lessonName,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          centerTitle: true,
+          backgroundColor: Colors.indigo,
+          foregroundColor: Colors.white,
+        ),
+        body: const Center(
+          child: Text('This lesson has no sentences yet.'),
+        ),
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -47,7 +166,14 @@ class _LessonPageState extends State<LessonPage> {
               Expanded(
                 child: PageView.builder(
                   controller: _pageController,
-                  onPageChanged: (index) => readingProv.setSection(index),
+                  onPageChanged: (index) async { // enable speech when a page is turned if isPlaying is true
+                    readingProv.setSection(index);
+
+                    if (readingProv.isPlaying) {
+                      await _speakCurrentSection();
+                    }
+                  },
+                  //onPageChanged: (index) => readingProv.setSection(index),
                   itemCount: sentences.length,
                   itemBuilder: (context, index) => _buildTextSection(sentences[index]),
                 ),
@@ -63,7 +189,7 @@ class _LessonPageState extends State<LessonPage> {
           if (readingProv.selectedWord != null || readingProv.selectedSentence != null)
             Align(
               alignment: Alignment.bottomCenter,
-              child: const TranslationSheet(),
+              child: TranslationSheet(onSpeak: _speakText,),
             ),
         ],
       ),
@@ -106,7 +232,17 @@ class _LessonPageState extends State<LessonPage> {
                 radius: 24,
                 child: IconButton(
                   icon: Icon(prov.isPlaying ? Icons.pause : Icons.play_arrow, color: Colors.white),
-                  onPressed: () => prov.togglePlay(),
+                  onPressed: () async {
+                    prov.togglePlay();
+                    // if the provider is set to playing, speak 
+                    if (prov.isPlaying) {
+                      await _speakCurrentSection();
+                    } else {
+                      await _stopTts();
+                    }
+
+                    setState(() {});
+                  },
                 ),
               ),
               IconButton(
