@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:linguaflow/providers/lesson_class.dart';
 
+
 class ReadingProvider extends ChangeNotifier {
   int _currentSectionIndex = 0;
   WordToken? _selectedWordToken;

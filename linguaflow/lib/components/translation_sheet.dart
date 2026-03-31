@@ -5,7 +5,9 @@ import '../providers/flashdeck_provider.dart';
 import '../providers/reading_provider.dart';
 
 class TranslationSheet extends StatefulWidget {
-  const TranslationSheet({super.key});
+  final void Function(String text) onSpeak;
+
+  const TranslationSheet({super.key, required this.onSpeak});
 
   @override
   State<TranslationSheet> createState() => _TranslationSheetState();
@@ -143,7 +145,13 @@ class _TranslationSheetState extends State<TranslationSheet> {
         IconButton(
           icon: const Icon(Icons.volume_up, color: Colors.indigo),
           onPressed: () {
-            // TTS Logic goes here
+            final readingProv = context.read<ReadingProvider>();
+            
+            final text = readingProv.selectedWord
+                ?? readingProv.selectedSentence
+                ?? "";
+
+            widget.onSpeak(text);
           },
         ),
       ],
