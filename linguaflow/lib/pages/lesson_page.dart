@@ -102,6 +102,14 @@ class _LessonPageState extends State<LessonPage> {
     await _tts.speak(currentText);
   }
 
+  Future<void> _speakText(String text) async {
+    if (!_ttsReady || text.isEmpty) return;
+
+    await _tts.stop();
+    await _tts.setLanguage(_mapLanguage(widget.lesson.languageLabel));
+    await _tts.speak(text);
+  }
+
   Future<void> _stopTts() async {
     await _tts.stop();
   }
@@ -168,7 +176,7 @@ class _LessonPageState extends State<LessonPage> {
           if (readingProv.selectedWord != null || readingProv.selectedSentence != null)
             Align(
               alignment: Alignment.bottomCenter,
-              child: const TranslationSheet(),
+              child: TranslationSheet(onSpeak: _speakText,),
             ),
         ],
       ),
