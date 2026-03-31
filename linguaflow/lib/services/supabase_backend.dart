@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 enum AuthResultStatus {
@@ -43,12 +44,18 @@ class SupabaseBackend {
   final SupabaseClient _client;
 
   static Future<SupabaseBackend> createFromEnv() async {
-    final url = const String.fromEnvironment('SUPABASE_URL');
-    final anonKey = const String.fromEnvironment('SUPABASE_ANON_KEY');
+    await dotenv.load(fileName: '.env', isOptional: true);
+
+    const definedUrl = String.fromEnvironment('SUPABASE_URL');
+    const definedAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+    final url = definedUrl.isNotEmpty ? definedUrl : (dotenv.env['SUPABASE_URL'] ?? '');
+    final anonKey = definedAnonKey.isNotEmpty
+        ? definedAnonKey
+        : (dotenv.env['SUPABASE_ANON_KEY'] ?? '');
 
     if (url.isEmpty || anonKey.isEmpty) {
       throw StateError(
-        'Missing Supabase config. Pass --dart-define=SUPABASE_URL=... and --dart-define=SUPABASE_ANON_KEY=...',
+        'Missing Supabase config. Set SUPABASE_URL and SUPABASE_ANON_KEY in .env or pass them via --dart-define.',
       );
     }
 

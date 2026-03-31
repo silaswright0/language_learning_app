@@ -5,7 +5,21 @@
 3. In `Authentication > Providers > Email`, enable email/password sign-in.
 4. For easier development, disable email confirmation. If you keep confirmation enabled, new users must verify their email before they can sign in.
 5. Copy your project URL and anon key.
-6. Run the app with:
+6. Create a `.env` file in the project root (you can copy `.env.example`) and set:
+
+```env
+SUPABASE_URL=YOUR_URL
+SUPABASE_ANON_KEY=YOUR_ANON_KEY
+```
+
+7. Run the app normally:
+
+```powershell
+flutter run
+```
+
+You can also still run with explicit defines:
+
 
 ```powershell
 flutter run --dart-define=SUPABASE_URL=YOUR_URL --dart-define=SUPABASE_ANON_KEY=YOUR_ANON_KEY

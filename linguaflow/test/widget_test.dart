@@ -1,12 +1,20 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:linguaflow/main.dart';
+import 'package:linguaflow/services/supabase_backend.dart';
 
 void main() {
-  testWidgets('shows config error without Supabase defines', (WidgetTester tester) async {
-    await tester.pumpWidget(const AppBootstrap());
-    await tester.pumpAndSettle();
+  testWidgets('shows loading indicator during backend bootstrap', (WidgetTester tester) async {
+    final backendCompleter = Completer<SupabaseBackend>();
 
-    expect(find.textContaining('Missing Supabase config'), findsOneWidget);
+    await tester.pumpWidget(
+      AppBootstrap(backendFutureOverride: backendCompleter.future),
+    );
+    await tester.pump();
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
 }

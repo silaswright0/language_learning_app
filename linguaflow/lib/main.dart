@@ -15,7 +15,9 @@ void main() {
 }
 
 class AppBootstrap extends StatefulWidget {
-  const AppBootstrap({super.key});
+  const AppBootstrap({super.key, this.backendFutureOverride});
+
+  final Future<SupabaseBackend>? backendFutureOverride;
 
   @override
   State<AppBootstrap> createState() => _AppBootstrapState();
@@ -27,7 +29,7 @@ class _AppBootstrapState extends State<AppBootstrap> {
   @override
   void initState() {
     super.initState();
-    _backendFuture = SupabaseBackend.createFromEnv();
+    _backendFuture = widget.backendFutureOverride ?? SupabaseBackend.createFromEnv();
   }
 
   @override
