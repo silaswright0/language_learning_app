@@ -16,11 +16,20 @@ class WordToken {
 /// Represents a sentence, composed of individual tokens.
 class Sentence {
   final List<WordToken> tokens;
+  String? _sentenceTranslation;
 
   Sentence({required this.tokens});
 
   // Helper to get the full raw text for display
   String get fullText => tokens.map((t) => t.original).join(' ');
+
+  // Getter for sentenceTranslation
+  String? get sentenceTranslation => _sentenceTranslation;
+
+  // Setter for sentenceTranslation
+  void setTranslation(String translation) {
+    _sentenceTranslation = translation;
+  }
 }
 
 class Lesson {
