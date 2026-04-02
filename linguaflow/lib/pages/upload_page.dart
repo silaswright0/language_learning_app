@@ -18,30 +18,10 @@ class _UploadFilePageState extends State<UploadFilePage> {
   bool _isLoading = false;
   Lesson? _processedLesson;
 
-  // Added source language state
-  String _selectedLanguage = 'fr';
-  final Map<String, String> _languages = {
-    'French': 'fr',
-    'Spanish': 'es',
-    'German': 'de',
-    'Italian': 'it',
-    'Portuguese': 'pt',
-  };
-
-  // use free dictionary api for definition
+  // Placeholder functions for now
   Future<String> getDefinition(String word) async {
-    final url = Uri.parse('https://api.dictionaryapi.dev/api/v2/entries/en/$word');
-    try {
-      final response = await http.get(url);
-      if (response.statusCode == 200) {
-        List<dynamic> data = jsonDecode(response.body);
-        // Navigate the JSON tree: First entry -> first meaning -> first definition
-        return data[0]['meanings'][0]['definitions'][0]['definition'];
-      }
-      return "Definition not found.";
-    } catch (e) {
-      return "Error: $e";
-    }
+    await Future.delayed(Duration(milliseconds: 10)); // Simulate minor delay
+    return "Definition of $word";
   }
 
   //function for when all else fails works on european languages best
@@ -187,10 +167,10 @@ class _UploadFilePageState extends State<UploadFilePage> {
         content = await File(result.files.single.path!).readAsString();
       }
 
-      // Create the Lesson instance
+      // 1. Create the Lesson instance
       final newLesson = Lesson(lessonName: fileName);
 
-      // Parse text into the new Sentence/Token structure
+      // 2. Parse text into the new Sentence/Token structure
       // We do this logic here to keep the Lesson class purely as a data model
       List<String> rawSentences = content.split(RegExp(r'(?<=[.!?])\s+'));
       List<Sentence> processedSentences = [];
@@ -219,8 +199,8 @@ class _UploadFilePageState extends State<UploadFilePage> {
           
           return WordToken(
             original: word,
-            translation: translation,
-            definition: definition,
+            translation: await getTranslation(cleanWord),
+            definition: await getDefinition(cleanWord),
           );
         }));
 
@@ -233,7 +213,7 @@ class _UploadFilePageState extends State<UploadFilePage> {
         processedSentences.add(sentence);
       }
 
-      // Update the lesson and provider
+      // 3. Update the lesson and provider
       newLesson.setSentences(processedSentences);
       provider.addLesson(newLesson);
       
@@ -289,7 +269,7 @@ class _UploadFilePageState extends State<UploadFilePage> {
 
             ElevatedButton(
               onPressed: () {
-                // Capture references here too
+                // 2. Capture references here too
                 final provider = context.read<LessonsProvider>();
                 final messenger = ScaffoldMessenger.of(context);
 
@@ -305,7 +285,7 @@ class _UploadFilePageState extends State<UploadFilePage> {
                       ),
                       TextButton(
                         onPressed: () {
-                          // Perform the logic and then pop
+                          // 3. Perform the logic and then pop
                           provider.addLesson(Lesson(lessonName: "New Web Media"));
                           Navigator.pop(dialogContext);
                           
