@@ -34,7 +34,7 @@ class _TranslationSheetState extends State<TranslationSheet> {
     } else if (readingProv.selectedSentenceObject != null) {
       final sentence = readingProv.selectedSentenceObject!;
       displayOriginal = sentence.fullText;
-      displayTranslation = "Sentence translation context..."; 
+      displayTranslation = readingProv.selectedSentenceObject?.sentenceTranslation ?? "Tap a word for a specific translation";
       displayDefinition = "Tap a word for a specific definition.";
     }
 
