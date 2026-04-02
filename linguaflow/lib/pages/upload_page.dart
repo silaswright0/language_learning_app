@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:file_picker/file_picker.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'dart:math';
 
 import 'package:linguaflow/providers/lessons_provider.dart';
 import 'package:linguaflow/providers/lesson_class.dart';
@@ -43,7 +44,41 @@ class _UploadFilePageState extends State<UploadFilePage> {
     }
   }
 
-  // use the wikidata API for translations and set default source language to french (since devs are Canadian :) )
+  //function for when all else fails works on european languages best
+  String backupTranslationTool(String word, String originalSentence, String translatedSentence) {
+    // Clean the sentence into individual candidate words
+    List<String> candidates = translatedSentence
+        .split(RegExp(r'[\s+,]'))
+        .map((w) => w.replaceAll(RegExp(r'[^\w]'), ''))
+        .where((w) => w.isNotEmpty)
+        .toList();
+
+    if (candidates.isEmpty) return "having trouble translating this one...";
+
+    String bestMatch = "having trouble translating this one...";
+    double highestScore = -1.0;
+
+    // Scan every word in the translation for visual similarity
+    for (String candidate in candidates) {
+      double score = LinguaflowMatcher.similarityScore(word, candidate);
+
+      //  If they start with the same letter, it's significantly more likely to be the same word in European languages.
+      if (candidate.toLowerCase().startsWith(word.toLowerCase()[0])) {
+        score += 0.1;
+      }
+
+      if (score > highestScore) {
+        highestScore = score;
+        bestMatch = candidate;
+      }
+    }
+
+    // Safety Threshold
+    // If the best match is less than 40% similar, it's probably a random guess.
+    return (highestScore > 0.4) ? (bestMatch+"**") : "having trouble translating this one...";
+  }
+
+  // for basic words use the wikidata API for translations and set default source language to french (since devs are Canadian :) )
   Future<String> getTranslation(String word, {String sourceLang = 'fr'}) async {
     final String baseUrl = "https://www.wikidata.org/w/api.php";
     final url = Uri.parse('$baseUrl?action=wbsearchentities'
@@ -70,6 +105,27 @@ class _UploadFilePageState extends State<UploadFilePage> {
       return "Error: $e";
     }
     return "No match found.";
+  }
+
+  //this is our main translation function that takes in context (oringinal and translated sentences)
+  Future<String> getContextualTranslation({
+    required String word, 
+    required String sentenceContext, 
+    String? translatedContext
+  }) async {
+    // Get the "standard" dictionary translation
+    String dictionaryResult = await getTranslation(word);
+
+    // If we don't have a full sentence to compare against, return dictionary result
+    if (translatedContext == null) return dictionaryResult;
+
+    // Check if the dictionary result is actually inside the full translation
+    if (translatedContext.toLowerCase().contains(dictionaryResult.toLowerCase())) {
+      return dictionaryResult;
+    }
+
+    // If the dictionary result isnt in the sentence, throw a hail mary with simple string comparison to translated sentence
+    return backupTranslationTool(word,sentenceContext,translatedContext);
   }
 
   // function to translate full sentences using mymemory (rate limited but no API key)
@@ -139,20 +195,27 @@ class _UploadFilePageState extends State<UploadFilePage> {
       List<String> rawSentences = content.split(RegExp(r'(?<=[.!?])\s+'));
       List<Sentence> processedSentences = [];
 
-      Future<String>? sentenceTask;
-      if (rawWords.length > 1) {
-        sentenceTask = getFullSentenceTranslation(s, _selectedLanguage);
-      }
-
       for (String s in rawSentences) {
         List<String> rawWords = s.trim().split(RegExp(r'\s+'));
         
+        Future<String>? sentenceTask;
+        if (rawWords.length > 1) {
+          sentenceTask = getFullSentenceTranslation(s, _selectedLanguage);
+        }
+
         // Parallel processing: Start all word lookups at once for this sentence
         List<WordToken> tokens = await Future.wait(rawWords.map((word) async {
           String cleanWord = word.replaceAll(RegExp(r'[^\w\s,]'), '');
 
-          String translation = await getTranslation(cleanWord);
-          String defitition = await getDefinition(translation);
+          final String? resolvedContext = await sentenceTask;
+
+          String translation = await getContextualTranslation(
+            word: cleanWord, 
+            sentenceContext: s, 
+            translatedContext: resolvedContext
+          );
+
+          String definition = await getDefinition(translation);
           
           return WordToken(
             original: word,
@@ -162,6 +225,7 @@ class _UploadFilePageState extends State<UploadFilePage> {
         }));
 
         final sentence = Sentence (tokens: tokens);
+
         if(sentenceTask != null){
           sentence.setTranslation(await sentenceTask);
         }
@@ -191,22 +255,18 @@ class _UploadFilePageState extends State<UploadFilePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(_isLoading ? 'Processing...' : 'Upload Media')),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // Loading Spinner Logic
+      // Loading Spinner Logic
       body: _isLoading 
         ? const Center(
             child: CircularProgressIndicator(
               color: Colors.indigo,
             ),
-          )
+          )  
         : Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // 2. Language Dropdown
+                // Language Dropdown
                 const Text("Select Source Language:", style: TextStyle(fontWeight: FontWeight.bold)),
                 DropdownButton<String>(
                   value: _selectedLanguage,
@@ -265,5 +325,65 @@ class _UploadFilePageState extends State<UploadFilePage> {
         ),
       ),
     );
+  }
+}
+
+//class to help translate when APIs fail (works on latin derived languages using only string comparison!)
+class LinguaflowMatcher {
+  /// Normalizes European text by removing accents and special characters.
+  static String normalize(String text) {
+    String str = text.toLowerCase().trim();
+
+    // Mapping common European accented characters to their base versions
+    final Map<String, String> accentMap = {
+      '[àáâãäå]': 'a',
+      '[èéêë]': 'e',
+      '[ìíîï]': 'i',
+      '[òóôõöø]': 'o',
+      '[ùúûü]': 'u',
+      '[ñ]': 'n',
+      '[ç]': 'c',
+      '[ß]': 'ss',
+      '[ÿ]': 'y',
+    };
+
+    accentMap.forEach((pattern, replacement) {
+      str = str.replaceAll(RegExp(pattern), replacement);
+    });
+
+    // Remove remaining non-word characters except spaces
+    return str.replaceAll(RegExp(r'[^\w\s]'), '');
+  }
+
+  /// Standard Levenshtein Distance algorithm
+  static int distance(String s, String t) {
+    if (s == t) return 0;
+    if (s.isEmpty) return t.length;
+    if (t.isEmpty) return s.length;
+
+    List<int> v0 = List<int>.generate(t.length + 1, (i) => i);
+    List<int> v1 = List<int>.filled(t.length + 1, 0);
+
+    for (int i = 0; i < s.length; i++) {
+      v1[0] = i + 1;
+      for (int j = 0; j < t.length; j++) {
+        int cost = (s[i] == t[j]) ? 0 : 1;
+        v1[j + 1] = [v1[j] + 1, v0[j + 1] + 1, v0[j] + cost].reduce((a, b) => a < b ? a : b);
+      }
+      for (int j = 0; j <= t.length; j++) v0[j] = v1[j];
+    }
+    return v1[t.length];
+  }
+
+  /// Returns a similarity score between 0.0 and 1.0
+  static double similarityScore(String s1, String s2) {
+    String n1 = normalize(s1);
+    String n2 = normalize(s2);
+    
+    int dist = distance(n1, n2);
+    int maxLen = n1.length > n2.length ? n1.length : n2.length;
+    
+    if (maxLen == 0) return 1.0;
+    return 1.0 - (dist / maxLen);
   }
 }
