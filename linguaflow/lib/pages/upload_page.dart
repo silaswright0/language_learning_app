@@ -18,10 +18,30 @@ class _UploadFilePageState extends State<UploadFilePage> {
   bool _isLoading = false;
   Lesson? _processedLesson;
 
-  // Placeholder functions for now
+  // Added source language state
+  String _selectedLanguage = 'fr';
+  final Map<String, String> _languages = {
+    'French': 'fr',
+    'Spanish': 'es',
+    'German': 'de',
+    'Italian': 'it',
+    'Portuguese': 'pt',
+  };
+
+  // use free dictionary api for definition
   Future<String> getDefinition(String word) async {
-    await Future.delayed(Duration(milliseconds: 10)); // Simulate minor delay
-    return "Definition of $word";
+    final url = Uri.parse('https://api.dictionaryapi.dev/api/v2/entries/en/$word');
+    try {
+      final response = await http.get(url);
+      if (response.statusCode == 200) {
+        List<dynamic> data = jsonDecode(response.body);
+        // Navigate the JSON tree: First entry -> first meaning -> first definition
+        return data[0]['meanings'][0]['definitions'][0]['definition'];
+      }
+      return "Definition not found.";
+    } catch (e) {
+      return "Error: $e";
+    }
   }
 
   //function for when all else fails works on european languages best
@@ -167,10 +187,10 @@ class _UploadFilePageState extends State<UploadFilePage> {
         content = await File(result.files.single.path!).readAsString();
       }
 
-      // 1. Create the Lesson instance
+      // Create the Lesson instance
       final newLesson = Lesson(lessonName: fileName);
 
-      // 2. Parse text into the new Sentence/Token structure
+      // Parse text into the new Sentence/Token structure
       // We do this logic here to keep the Lesson class purely as a data model
       List<String> rawSentences = content.split(RegExp(r'(?<=[.!?])\s+'));
       List<Sentence> processedSentences = [];
@@ -195,12 +215,13 @@ class _UploadFilePageState extends State<UploadFilePage> {
             translatedContext: resolvedContext
           );
 
-          String definition = await getDefinition(translation);
+          String cleanTranslation = translation.endsWith('**') ? translation.substring(0, translation.length - 2) : translation;
+          String definition = await getDefinition(cleanTranslation);
           
           return WordToken(
             original: word,
-            translation: await getTranslation(cleanWord),
-            definition: await getDefinition(cleanWord),
+            translation: translation,
+            definition: definition,
           );
         }));
 
@@ -213,7 +234,7 @@ class _UploadFilePageState extends State<UploadFilePage> {
         processedSentences.add(sentence);
       }
 
-      // 3. Update the lesson and provider
+      // Update the lesson and provider
       newLesson.setSentences(processedSentences);
       provider.addLesson(newLesson);
       
