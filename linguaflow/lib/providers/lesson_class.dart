@@ -1,6 +1,3 @@
-import 'package:flutter/material.dart';
-
-/// Represents a single word or phrase with its contextual meaning.
 class WordToken {
   final String original;
   final String translation;
@@ -11,44 +8,108 @@ class WordToken {
     required this.translation,
     required this.definition,
   });
+
+  factory WordToken.fromJson(Map<String, dynamic> json) {
+    return WordToken(
+      original: json['original']?.toString() ?? '',
+      translation: json['translation']?.toString() ?? '',
+      definition: json['definition']?.toString() ?? '',
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'original': original,
+      'translation': translation,
+      'definition': definition,
+    };
+  }
 }
 
-/// Represents a sentence, composed of individual tokens.
 class Sentence {
   final List<WordToken> tokens;
   String? _sentenceTranslation;
 
   Sentence({required this.tokens});
 
-  // Helper to get the full raw text for display
   String get fullText => tokens.map((t) => t.original).join(' ');
 
-  // Getter for sentenceTranslation
   String? get sentenceTranslation => _sentenceTranslation;
 
-  // Setter for sentenceTranslation
   void setTranslation(String translation) {
     _sentenceTranslation = translation;
+  }
+
+  factory Sentence.fromJson(Map<String, dynamic> json) {
+    final tokens = (json['tokens'] as List<dynamic>? ?? const [])
+        .map((token) => WordToken.fromJson(Map<String, dynamic>.from(token as Map)))
+        .toList();
+    final sentence = Sentence(tokens: tokens);
+    final translation = json['sentenceTranslation']?.toString();
+    if (translation != null && translation.isNotEmpty) {
+      sentence.setTranslation(translation);
+    }
+    return sentence;
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'tokens': tokens.map((token) => token.toJson()).toList(),
+      'sentenceTranslation': _sentenceTranslation,
+    };
   }
 }
 
 class Lesson {
-    String lessonName;
-    List<Sentence> sentences = []; // Initialize as empty list
-    String languageLabel = 'es'; // this tells us what language the lesson is in
+  Lesson({
+    required this.lessonName,
+    String? id,
+    this.languageLabel = 'es',
+    this.sourceType = 'manual',
+    this.sourceValue = '',
+    List<Sentence>? sentences,
+  })  : id = id ?? DateTime.now().millisecondsSinceEpoch.toString(),
+        sentences = sentences ?? [];
 
-  Lesson({required this.lessonName});
+  final String id;
+  String lessonName;
+  List<Sentence> sentences;
+  String languageLabel;
+  String sourceType;
+  String sourceValue;
 
-  // Updates the name
-  void setName(String name) => this.lessonName = name;
+  void setName(String name) => lessonName = name;
 
-  // Replaces the entire lesson content
   void setSentences(List<Sentence> data) {
-    this.sentences = data;
+    sentences = data;
   }
 
-  // Add a single sentence to the end of a lesson
   void addSentence(Sentence sentence) {
-    this.sentences.add(sentence);
+    sentences.add(sentence);
+  }
+
+  factory Lesson.fromJson(Map<String, dynamic> json) {
+    return Lesson(
+      id: json['id']?.toString(),
+      lessonName: json['lessonName']?.toString() ?? 'Untitled Lesson',
+      languageLabel: json['languageLabel']?.toString() ?? 'es',
+      sourceType: json['sourceType']?.toString() ?? 'manual',
+      sourceValue: json['sourceValue']?.toString() ?? '',
+      sentences: (json['sentences'] as List<dynamic>? ?? const [])
+          .map((sentence) => Sentence.fromJson(Map<String, dynamic>.from(sentence as Map)))
+          .toList(),
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'lessonName': lessonName,
+      'languageLabel': languageLabel,
+      'sourceType': sourceType,
+      'sourceValue': sourceValue,
+      'sentences': sentences.map((sentence) => sentence.toJson()).toList(),
+    };
   }
 }
+

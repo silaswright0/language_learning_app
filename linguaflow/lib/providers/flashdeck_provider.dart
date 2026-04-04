@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:fsrs/fsrs.dart' as fsrs;
+import 'package:linguaflow/services/supabase_backend.dart';
 
 class Flashcard {
   final int id;
@@ -13,27 +14,66 @@ class Flashcard {
     required this.back,
     fsrs.Card? studyCard,
   }) : studyCard = studyCard ?? fsrs.Card(cardId: id);
+
+  factory Flashcard.fromJson(Map<String, dynamic> json) {
+    final rawStudyCard = json['studyCard'];
+    return Flashcard(
+      id: json['id'] as int,
+      front: json['front']?.toString() ?? '',
+      back: json['back']?.toString() ?? '',
+      studyCard: rawStudyCard is Map
+          ? fsrs.Card.fromMap(Map<String, dynamic>.from(rawStudyCard))
+          : null,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'front': front,
+      'back': back,
+      'studyCard': studyCard.toMap(),
+    };
+  }
 }
 
 class FlashcardDeck {
   final int id;
   final String title;
-  final List<Flashcard> cards; // The actual list of cards
+  final List<Flashcard> cards;
 
   FlashcardDeck({
     required this.id,
     required this.title,
-    required this.cards, // Ensure cards are initialized
+    required this.cards,
   });
 
-  // Automatically calculates the count based on the list size
   int get cardCount => cards.length;
+
+  factory FlashcardDeck.fromJson(Map<String, dynamic> json) {
+    return FlashcardDeck(
+      id: json['id'] as int,
+      title: json['title']?.toString() ?? 'Untitled Deck',
+      cards: (json['cards'] as List<dynamic>? ?? const [])
+          .map((card) => Flashcard.fromJson(Map<String, dynamic>.from(card as Map)))
+          .toList(),
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'title': title,
+      'cards': cards.map((card) => card.toJson()).toList(),
+    };
+  }
 }
 
 class FlashdeckProvider extends ChangeNotifier {
+  FlashdeckProvider(this._backend);
+
+  final SupabaseBackend _backend;
   final fsrs.Scheduler _scheduler = fsrs.Scheduler(
-    // Just hard coded params for now, this usually updates given a users review history (learning their retention curve)
-    // However, this is a little past the scope of this, for now I just used the params in their documentation (the default params)
     parameters: const [
       0.2172,
       1.1771,
@@ -64,38 +104,11 @@ class FlashdeckProvider extends ChangeNotifier {
     enableFuzzing: true,
   );
 
-  // Initialize mock data with empty lists (or mock cards)
-  final List<FlashcardDeck> _decks = [
-    FlashcardDeck(
-      id: -1,
-      title: 'Spanish Basics',
-      cards: [
-        Flashcard(id: 1, front: 'Hola', back: 'Hello'),
-        Flashcard(id: 2, front: 'Gracias', back: 'Thank you'),
-        Flashcard(id: 3, front: '¿Cómo estás?', back: 'How are you?'),
-        Flashcard(id: 4, front: 'Por favor', back: 'Please'),
-        Flashcard(id: 5, front: 'Adiós', back: 'Goodbye'),
-      ],
-    ),
-    FlashcardDeck(
-      id: -2,
-      title: 'Travel Phrases',
-      cards: [
-        Flashcard(
-          id: 6,
-          front: '¿Dónde está el baño?',
-          back: 'Where is the bathroom?',
-        ),
-        Flashcard(
-          id: 7,
-          front: 'La cuenta, por favor',
-          back: 'The check, please',
-        ),
-      ],
-    ),
-  ];
-
+  final List<FlashcardDeck> _decks = [];
+  final Map<String, int> _weeklyReviewCounts = {};
+  String? _activeUserId;
   int? _selectedDeckId;
+
   List<FlashcardDeck> get decks => _decks;
   int? get selectedDeckId => _selectedDeckId;
 
@@ -107,71 +120,121 @@ class FlashdeckProvider extends ChangeNotifier {
     return sum;
   }
 
+  List<String> get weeklyReviewLabels {
+    const weekdayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final now = DateTime.now();
+    return List<String>.generate(7, (index) {
+      final day = DateTime(now.year, now.month, now.day).subtract(Duration(days: 6 - index));
+      return weekdayLabels[day.weekday - 1];
+    });
+  }
+
+  List<double> get weeklyReviewCounts {
+    final now = DateTime.now();
+    return List<double>.generate(7, (index) {
+      final day = DateTime(now.year, now.month, now.day).subtract(Duration(days: 6 - index));
+      final key = _dateKey(day);
+      return (_weeklyReviewCounts[key] ?? 0).toDouble();
+    });
+  }
+
+  int get totalReviewsThisWeek {
+    return weeklyReviewCounts.fold<int>(0, (sum, value) => sum + value.toInt());
+  }
+
+  Future<void> setActiveUser(String? userId) async {
+    if (_activeUserId == userId) {
+      return;
+    }
+
+    _activeUserId = userId;
+    _decks.clear();
+    _weeklyReviewCounts.clear();
+    _selectedDeckId = null;
+
+    if (userId == null) {
+      notifyListeners();
+      return;
+    }
+
+    final savedDecks = await _backend.loadFlashdecks(userId);
+    final savedCounts = await _backend.loadWeeklyReviews(userId);
+
+    if (savedDecks.isEmpty) {
+      _decks.addAll(_defaultDecks());
+    } else {
+      _decks.addAll(savedDecks.map(FlashcardDeck.fromJson));
+    }
+
+    _weeklyReviewCounts.addAll(savedCounts);
+    notifyListeners();
+    _persist();
+  }
+
   void selectDeck(int id) {
     _selectedDeckId = id;
     notifyListeners();
   }
 
-  // *** Deck Methods ***
-
   void addDeck(String title) {
-    final int newId = DateTime.now().millisecondsSinceEpoch;
+    final newId = DateTime.now().millisecondsSinceEpoch;
     _decks.add(
       FlashcardDeck(
         id: newId,
         title: title,
-        cards: [], // Start with an empty list
+        cards: [],
       ),
     );
     notifyListeners();
+    _persist();
   }
 
   void deleteDeck(int id) {
     _decks.removeWhere((deck) => deck.id == id);
+    if (_selectedDeckId == id) {
+      _selectedDeckId = null;
+    }
     notifyListeners();
+    _persist();
   }
 
-  // *** Card Methods ***
-
   void addCard(int deckId, String front, String back) {
-    // 1. Find the index of the deck we want to modify
-    final deckIndex = _decks.indexWhere((d) => d.id == deckId);
+    final deckIndex = _decks.indexWhere((deck) => deck.id == deckId);
+    if (deckIndex == -1) {
+      return;
+    }
 
-    if (deckIndex != -1) {
-      final newCard = Flashcard(
+    _decks[deckIndex].cards.add(
+      Flashcard(
         id: DateTime.now().millisecondsSinceEpoch,
         front: front,
         back: back,
-      );
+      ),
+    );
 
-      // 2. Add the card to that specific deck's list
-      _decks[deckIndex].cards.add(newCard);
-
-      notifyListeners(); // Updates UI everywhere
-    }
+    notifyListeners();
+    _persist();
   }
 
   void removeCard(int deckId, int cardId) {
-    final deckIndex = _decks.indexWhere((d) => d.id == deckId);
-
-    if (deckIndex != -1) {
-      // Remove the specific card by its ID
-      _decks[deckIndex].cards.removeWhere((c) => c.id == cardId);
-
-      notifyListeners();
+    final deckIndex = _decks.indexWhere((deck) => deck.id == deckId);
+    if (deckIndex == -1) {
+      return;
     }
+
+    _decks[deckIndex].cards.removeWhere((card) => card.id == cardId);
+    notifyListeners();
+    _persist();
   }
 
   List<Flashcard> getDueCards(int deckId) {
     final deckIndex = _decks.indexWhere((deck) => deck.id == deckId);
-    final List<Flashcard> dueCards = [];
-
+    final dueCards = <Flashcard>[];
     if (deckIndex == -1) {
       return dueCards;
     }
 
     final now = DateTime.now().toUtc();
-
     for (final card in _decks[deckIndex].cards) {
       if (!card.studyCard.due.isAfter(now)) {
         dueCards.add(card);
@@ -179,21 +242,16 @@ class FlashdeckProvider extends ChangeNotifier {
     }
 
     dueCards.sort((a, b) => a.studyCard.due.compareTo(b.studyCard.due));
-
     return dueCards;
   }
 
   void reviewCard(int deckId, int cardId, fsrs.Rating rating) {
     final deckIndex = _decks.indexWhere((deck) => deck.id == deckId);
-
     if (deckIndex == -1) {
       return;
     }
 
-    final cardIndex = _decks[deckIndex].cards.indexWhere(
-      (card) => card.id == cardId,
-    );
-
+    final cardIndex = _decks[deckIndex].cards.indexWhere((card) => card.id == cardId);
     if (cardIndex == -1) {
       return;
     }
@@ -206,6 +264,62 @@ class FlashdeckProvider extends ChangeNotifier {
     );
 
     flashcard.studyCard = result.card;
+    _recordReview();
     notifyListeners();
+    _persist();
+  }
+
+  List<FlashcardDeck> _defaultDecks() {
+    return [
+      FlashcardDeck(
+        id: -1,
+        title: 'Spanish Basics',
+        cards: [
+          Flashcard(id: 1, front: 'Hola', back: 'Hello'),
+          Flashcard(id: 2, front: 'Gracias', back: 'Thank you'),
+          Flashcard(id: 3, front: 'Como estas?', back: 'How are you?'),
+          Flashcard(id: 4, front: 'Por favor', back: 'Please'),
+          Flashcard(id: 5, front: 'Adios', back: 'Goodbye'),
+        ],
+      ),
+      FlashcardDeck(
+        id: -2,
+        title: 'Travel Phrases',
+        cards: [
+          Flashcard(id: 6, front: 'Donde esta el bano?', back: 'Where is the bathroom?'),
+          Flashcard(id: 7, front: 'La cuenta, por favor', back: 'The check, please'),
+        ],
+      ),
+    ];
+  }
+
+  void _recordReview() {
+    final key = _dateKey(DateTime.now());
+    _weeklyReviewCounts[key] = (_weeklyReviewCounts[key] ?? 0) + 1;
+
+    final cutoff = DateTime.now().subtract(const Duration(days: 60));
+    _weeklyReviewCounts.removeWhere((date, _) {
+      final parsed = DateTime.tryParse(date);
+      return parsed != null && parsed.isBefore(cutoff);
+    });
+  }
+
+  String _dateKey(DateTime date) {
+    final normalized = DateTime(date.year, date.month, date.day);
+    return normalized.toIso8601String().split('T').first;
+  }
+
+  Future<void> _persist() async {
+    final userId = _activeUserId;
+    if (userId == null) {
+      return;
+    }
+
+    await _backend.saveFlashdecks(
+      userId,
+      _decks.map((deck) => deck.toJson()).toList(),
+    );
+    await _backend.saveWeeklyReviews(userId, _weeklyReviewCounts);
   }
 }
+

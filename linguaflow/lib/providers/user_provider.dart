@@ -1,77 +1,109 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:linguaflow/services/supabase_backend.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-// this class stores user profile data in order for the user to login or sign up
 class UserProvider extends ChangeNotifier {
-    String username;
-    String password;
-    final Map<String, String> _accounts = {
-        'demo': 'demo1234',
-    };
+  UserProvider(this._backend);
 
-    // constructor sets default username to "User" and password to " "
-    UserProvider({
-        this.username = "User",
-        this.password = " ",
+  final SupabaseBackend _backend;
+  StreamSubscription<AuthState>? _authSubscription;
+
+  String? _username;
+  String? _email;
+  String? _userId;
+  bool _initialized = false;
+  String? _authMessage;
+
+  String get username => _username ?? 'User';
+  String get email => _email ?? '';
+  String? get activeUserId => _userId;
+  bool get initialized => _initialized;
+  bool get isAuthenticated => _userId != null;
+  String? get authMessage => _authMessage;
+
+  Future<void> initialize() async {
+    _authSubscription ??= _backend.authStateChanges.listen((_) {
+      _refreshFromSession();
     });
 
-    int get accountCount => _accounts.length;
+    await _refreshFromSession();
+    _initialized = true;
+    notifyListeners();
+  }
 
-    // update username method
-    void updateUsername({
-        required String newUsername,
-    }) async {
-        username = newUsername;
-        notifyListeners();
+  Future<bool> createAccount({
+    required String newUsername,
+    required String newEmail,
+    required String newPassword,
+  }) async {
+    _authMessage = null;
+    final result = await _backend.signUp(
+      username: newUsername.trim(),
+      email: newEmail.trim(),
+      password: newPassword,
+    );
+
+    _authMessage = result.message;
+    if (result.status != AuthResultStatus.success) {
+      notifyListeners();
+      return false;
     }
 
-    // update password method
-    void updatePassword({
-        required String newPassword,
-    }) {
-        password = newPassword;
-        notifyListeners();
+    await _refreshFromSession();
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> signIn({
+    required String newEmail,
+    required String newPassword,
+  }) async {
+    _authMessage = null;
+    final result = await _backend.signIn(
+      email: newEmail.trim(),
+      password: newPassword,
+    );
+
+    _authMessage = result.message;
+    if (result.status != AuthResultStatus.success) {
+      notifyListeners();
+      return false;
     }
 
-    bool createAccount({
-        required String newUsername,
-        required String newPassword,
-    }) {
-        final normalizedUsername = newUsername.trim();
+    await _refreshFromSession();
+    notifyListeners();
+    return true;
+  }
 
-        if (normalizedUsername.isEmpty || newPassword.isEmpty) {
-            return false;
-        }
-        if (_accounts.containsKey(normalizedUsername)) {
-            return false;
-        }
+  Future<void> logout() async {
+    await _backend.signOut();
+    _clearSession();
+    notifyListeners();
+  }
 
-        _accounts[normalizedUsername] = newPassword;
-        username = normalizedUsername;
-        password = newPassword;
-        notifyListeners();
-        return true;
+  Future<void> _refreshFromSession() async {
+    final profile = await _backend.getCurrentProfile();
+    if (profile == null) {
+      _clearSession();
+      return;
     }
 
-    bool signIn({
-        required String newUsername,
-        required String newPassword,
-    }) {
-        final normalizedUsername = newUsername.trim();
-        final storedPassword = _accounts[normalizedUsername];
+    _userId = profile.userId;
+    _username = profile.username;
+    _email = profile.email;
+  }
 
-        if (storedPassword == null || storedPassword != newPassword) {
-            return false;
-        }
+  void _clearSession() {
+    _userId = null;
+    _username = null;
+    _email = null;
+  }
 
-        username = normalizedUsername;
-        password = newPassword;
-        notifyListeners();
-        return true;
-    }
-
-    void logout() {
-        username = 'User';
-        password = ' ';
-        notifyListeners();
-    }
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
+  }
 }
